@@ -61,7 +61,7 @@ services:
         - CMD
         - python
         - -c
-        - "import sys; from pymongo import MongoClient; sys.exit(0 if MongoClient('mongodb://mongodb:27017', serverSelectionTimeoutMS=2000).livraison_express.orders.estimated_document_count() > 0 else 1)"
+        - "import os, sys; from pymongo import MongoClient; sys.exit(0 if MongoClient(os.environ['MONGO_URI'], serverSelectionTimeoutMS=2000).livraison_express.orders.estimated_document_count() > 0 else 1)"
       interval: 5s
       timeout: 5s
       start_period: 10s

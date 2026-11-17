@@ -133,6 +133,32 @@ docker compose down
 
 Si les ports 5432 ou 27017 sont déjà pris sur la machine, publier les bases ailleurs : `POSTGRES_PORT=5433 MONGO_PORT=27018 docker compose up -d`.
 
+### Environnements de test et de prod
+
+| | Test ([docker-compose.test.yml](docker-compose.test.yml)) | Prod ([docker-compose.prod.yml](docker-compose.prod.yml)) |
+|---|---|---|
+| Données | Jeu figé de 1 000 commandes ERP (`seed`), identique à chaque run | MongoDB alimentée par l'ETL (simulateur ERP via le profil `erp-simulation`) |
+| Persistance | Aucune : MongoDB et MLflow en mémoire | Volumes nommés (base, modèle, suivi MLflow) |
+| MongoDB | Sans authentification, non publiée | Authentification, compte applicatif limité à `livraison_express`, non publiée |
+| Secrets | Aucun | `.env.prod` obligatoire (copie de [.env.prod.example](.env.prod.example), ignoré par git) |
+| Vérification | Test de fumée : données → entraînement → API → prédiction | Healthchecks, redémarrage automatique, rotation des logs |
+| API | `127.0.0.1:8001`, `LOG_LEVEL=DEBUG` | `127.0.0.1:8000`, `LOG_LEVEL=INFO` |
+
+```bash
+# Test : code retour 0 si toute la chaîne fonctionne, puis nettoyage
+docker compose -f docker-compose.test.yml build
+docker compose -f docker-compose.test.yml run --rm smoke-test
+docker compose -f docker-compose.test.yml down -v
+
+# Prod
+cp .env.prod.example .env.prod   # définir MONGO_ROOT_PASSWORD et MONGO_APP_PASSWORD
+docker compose --env-file .env.prod -f docker-compose.prod.yml up --build -d
+# … avec le simulateur ERP en démonstration locale :
+docker compose --env-file .env.prod -f docker-compose.prod.yml --profile erp-simulation up --build -d
+```
+
+Les deux environnements ont des noms de projet Compose distincts (`livraison-express-test`, `livraison-express-prod`) : leurs conteneurs, réseaux et volumes ne se mélangent pas.
+
 Sans Compose :
 
 ```bash

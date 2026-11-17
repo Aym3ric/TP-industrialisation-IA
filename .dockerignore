@@ -43,3 +43,6 @@ docker-compose*.yml
 
 # Simulateur ERP fourni : image séparée (erp/Dockerfile), hors de l'application
 erp/
+
+# Script d'initialisation MongoDB (monté par docker-compose.prod.yml)
+mongo/

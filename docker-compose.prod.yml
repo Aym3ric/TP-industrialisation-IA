@@ -1,0 +1,180 @@
+# Environnement de PROD : application + MongoDB, persistant et sécurisé.
+#
+#   cp .env.prod.example .env.prod        # puis définir de vrais mots de passe
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up --build -d
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml run --rm train   # réentraîner
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml restart api      # recharger
+#
+# En production, MongoDB est alimentée par l'ETL de l'entreprise (ADR-0006). Pour une
+# démonstration locale, le profil `erp-simulation` ajoute PostgreSQL et le simulateur ERP :
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml --profile erp-simulation up --build -d
+#
+# Différences avec le test (docker-compose.test.yml) :
+# - données persistantes (volumes nommés), politique de redémarrage ;
+# - MongoDB avec authentification ; l'application a son propre compte, limité à
+#   livraison_express (mongo/init-app-user.js) ; mots de passe obligatoires (.env.prod) ;
+# - MongoDB n'est pas publiée sur l'hôte : seule l'API est joignable ;
+# - rotation des logs, limites de ressources sur tous les conteneurs.
+
+name: livraison-express-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app: &app
+  build:
+    context: .
+    target: prod
+  image: livraison-express-lite:latest
+  environment: &app-env
+    ENVIRONMENT: prod
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    MODEL_THRESHOLD: ${MODEL_THRESHOLD:-0.5}
+    MODEL_VERSION: ${MODEL_VERSION:-1.0.0}
+    ORDER_REPOSITORY_URL: mongodb://${MONGO_APP_USER:?MONGO_APP_USER manquant (.env.prod)}:${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD manquant (.env.prod)}@mongodb:27017/livraison_express
+    MODEL_PATH: /var/lib/livraison/models/express_delivery_model.joblib
+  user: "10001:10001"
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging: *logging
+
+services:
+  mongodb:
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-root}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD manquant (.env.prod)}
+      MONGO_APP_USER: ${MONGO_APP_USER}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+      - ./mongo/init-app-user.js:/docker-entrypoint-initdb.d/01-init-app-user.js:ro
+    # Pas de `ports:` : MongoDB n'est joignable que depuis le réseau Compose.
+    cap_drop:
+      - ALL
+    cap_add:                    # nécessaires à l'entrypoint pour passer à l'utilisateur mongodb
+      - CHOWN
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' localhost:27017/test | grep 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    logging: *logging
+
+  train:
+    <<: *app
+    command: ["python", "-m", "src.livraison_express_lite", "train"]
+    restart: "no"
+    environment:
+      <<: *app-env
+      MLFLOW_TRACKING_URI: sqlite:////app/mlruns/mlflow.db
+      GIT_PYTHON_REFRESH: quiet
+    volumes:
+      - models:/var/lib/livraison/models
+      - mlruns:/app/mlruns
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      erp-simulator:
+        condition: service_healthy
+        required: false         # absent hors du profil erp-simulation
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+
+  api:
+    <<: *app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - models:/var/lib/livraison/models:ro
+    depends_on:
+      train:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1G
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  # --- Démonstration locale uniquement (profil erp-simulation) : remplace l'ETL réel ---
+  postgres:
+    profiles: [erp-simulation]
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: livraison_express
+      POSTGRES_USER: livraison
+      POSTGRES_PASSWORD: livraison
+    volumes:
+      - postgres_erp_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U livraison -d livraison_express"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  erp-simulator:
+    profiles: [erp-simulation]
+    build:
+      context: ./erp
+    restart: unless-stopped
+    environment:
+      POSTGRES_DSN: postgresql://livraison:livraison@postgres:5432/livraison_express
+      MONGO_URI: mongodb://${MONGO_ROOT_USER:-root}:${MONGO_ROOT_PASSWORD}@mongodb:27017/?authSource=admin
+      BATCH_SIZE: ${BATCH_SIZE:-5}
+      INTERVAL_SECONDS: ${INTERVAL_SECONDS:-5}
+      RECENT_HISTORY_ORDERS: ${RECENT_HISTORY_ORDERS:-1000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, sys; from pymongo import MongoClient; sys.exit(0 if MongoClient(os.environ['MONGO_URI'], serverSelectionTimeoutMS=2000).livraison_express.orders.estimated_document_count() > 0 else 1)"
+      interval: 5s
+      timeout: 5s
+      start_period: 10s
+      retries: 20
+    logging: *logging
+
+volumes:
+  mongo_data:
+  models:
+  mlruns:
+  postgres_erp_data:
