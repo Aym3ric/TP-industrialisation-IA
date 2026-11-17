@@ -40,3 +40,6 @@ LICENSE
 Dockerfile
 .dockerignore
 docker-compose*.yml
+
+# Simulateur ERP fourni : image séparée (erp/Dockerfile), hors de l'application
+erp/

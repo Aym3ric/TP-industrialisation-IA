@@ -111,16 +111,27 @@ Codes de sortie de la CLI : `0` en cas de succès, `1` en cas d'échec (utile en
 
 L'image se construit en plusieurs étapes (*multi-stage*) : une image de **test** complète installe les dépendances, lance les tests et entraîne le modèle. L'image de **production** (`python:3.13-slim`) ne reçoit que l'environnement virtuel nettoyé, le code et le modèle entraîné.
 
+`docker compose up` démarre aussi les systèmes externes fournis (`docker-compose.erp.yml`) : PostgreSQL (production), MongoDB (analytique) et le simulateur ERP qui les alimente en continu. L'application lit **uniquement MongoDB** (voir [ADR-0006](docs/adr/0006-source-de-donnees-des-commandes.md)) :
+
+1. `erp-simulator` écrit l'historique depuis 2023, puis un lot de commandes toutes les 5 s ;
+2. `train` attend que MongoDB contienne des commandes, entraîne le modèle, l'écrit dans le volume `models`, puis s'arrête ;
+3. `api` démarre une fois l'entraînement réussi et charge ce modèle.
+
 ```bash
-# Construire et lancer l'API (http://127.0.0.1:8000)
+# Construire et lancer l'ensemble (API sur http://127.0.0.1:8000)
 docker compose up --build -d
 
 # Vérifier l'état (healthy = modèle chargé)
 docker compose ps
 
-# Arrêter
+# Réentraîner sur les nouvelles commandes, puis recharger l'API
+docker compose run --rm train && docker compose restart api
+
+# Arrêter (ajouter -v pour effacer les bases et le modèle)
 docker compose down
 ```
+
+Si les ports 5432 ou 27017 sont déjà pris sur la machine, publier les bases ailleurs : `POSTGRES_PORT=5433 MONGO_PORT=27018 docker compose up -d`.
 
 Sans Compose :
 

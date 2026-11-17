@@ -84,7 +84,12 @@ ENV PATH="/opt/venv/bin:$PATH" \
 # On retire aussi le pip de l'image de base : rien ne doit s'installer à l'exécution.
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
- && rm -rf /usr/local/bin/pip* /usr/local/lib/python*/site-packages/pip*
+ && rm -rf /usr/local/bin/pip* /usr/local/lib/python*/site-packages/pip* \
+ && mkdir -p /app/mlruns /var/lib/livraison/models \
+ && chown app:app /app/mlruns /var/lib/livraison/models
+# Seuls dossiers inscriptibles par `app` : points de montage des volumes du modèle
+# entraîné et du suivi MLflow (docker-compose.yml). Un volume nommé vide reprend le
+# propriétaire du dossier de l'image.
 
 WORKDIR /app
 

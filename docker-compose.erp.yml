@@ -1,0 +1,72 @@
+# Systèmes externes simulés (fournis par le tp4) : PostgreSQL de production, MongoDB
+# analytique et le simulateur ERP qui les alimente. Inclus par docker-compose.yml.
+#
+# Corrections par rapport au fichier fourni :
+# - le simulateur est construit depuis erp/ (Dockerfile et requirements.txt présents) ;
+# - le montage docker/erp/postgres-init.sql est retiré : le fichier n'existe pas, et
+#   le simulateur crée lui-même la table orders et les migrations ;
+# - les ports ne sont publiés que sur 127.0.0.1 (ADR-0006 : MongoDB n'a pas
+#   d'authentification, il ne doit pas être joignable depuis le réseau) ;
+# - healthcheck du simulateur : sain dès que MongoDB contient des commandes, ce qui
+#   permet d'attendre les données avant d'entraîner.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: livraison_express
+      POSTGRES_USER: livraison
+      POSTGRES_PASSWORD: livraison
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_erp_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U livraison -d livraison_express"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:8
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo_erp_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' localhost:27017/test | grep 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  erp-simulator:
+    build:
+      context: ./erp
+    environment:
+      POSTGRES_DSN: postgresql://livraison:livraison@postgres:5432/livraison_express
+      MONGO_URI: mongodb://mongodb:27017
+      BATCH_SIZE: ${BATCH_SIZE:-5}
+      INTERVAL_SECONDS: ${INTERVAL_SECONDS:-5}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      POSTGRES_HISTORY_ORDERS: ${POSTGRES_HISTORY_ORDERS:-10000}
+      RECENT_HISTORY_ORDERS: ${RECENT_HISTORY_ORDERS:-1000}
+      LIVE_ORDER_LIMIT: ${LIVE_ORDER_LIMIT:-0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys; from pymongo import MongoClient; sys.exit(0 if MongoClient('mongodb://mongodb:27017', serverSelectionTimeoutMS=2000).livraison_express.orders.estimated_document_count() > 0 else 1)"
+      interval: 5s
+      timeout: 5s
+      start_period: 10s
+      retries: 20
+
+volumes:
+  postgres_erp_data:
+  mongo_erp_data:

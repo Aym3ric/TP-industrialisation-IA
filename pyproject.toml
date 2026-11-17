@@ -31,7 +31,7 @@ line-length = 100
 # The notebook is not ours: it is the historical artifact of the project, and it must
 # stay byte-for-byte identical to what the students received. Linting it is not an
 # option, and `F821 input_dataframe` (cell 62) is a known, documented error.
-extend-exclude = ["notebooks"]
+extend-exclude = ["notebooks", "erp"]
 
 [tool.ruff.lint]
 # Default selection (E4, E7, E9, F) plus import sorting: this is the minimum for
