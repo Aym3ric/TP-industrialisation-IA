@@ -20,8 +20,10 @@ from datetime import datetime, timezone
 
 from ..config import Settings
 from ..domain.entities import ModelEntity
+from ..domain.labeling import simulated_express_label
 from ..infrastructure.implementation.dev.in_memory_model_repository import FileModelRepository
 from ..infrastructure.implementation.dev.in_memory_order_repository import InMemoryOrderRepository
+from ..infrastructure.implementation.mongo.mongo_order_repository import MongoOrderRepository
 from ..infrastructure.model_repository import ModelRepository
 from ..infrastructure.order_repository import OrderRepository
 from .learning.ml_pipeline import MLPipeline
@@ -67,7 +69,7 @@ class Core:
         self.configure_logging(self._settings)
         logger.info("Initialisation du contexte d'exécution")
 
-        self.order_repository = InMemoryOrderRepository(generated=True)
+        self.order_repository = self.build_order_repository(self._settings.order_repository_url)
         self.model_repository = FileModelRepository(self._settings.model_path)
         if load_model:
             self.model_pipeline = self.model_repository.load(self._settings.model_version)
@@ -89,6 +91,19 @@ class Core:
             self._settings.model_path,
             self._settings.random_seed,
         )
+
+    @staticmethod
+    def build_order_repository(url: str) -> OrderRepository:
+        """Choisit l'implémentation d'après le schéma de l'URL (ADR-0006).
+
+        `mongodb://...` → base analytique MongoDB, `memory://` → données générées.
+        """
+        if url.startswith(("mongodb://", "mongodb+srv://")):
+            # L'ERP ne fournit pas l'étiquette : règle métier simulée (ADR-0006)
+            return MongoOrderRepository.from_url(url, labeler=simulated_express_label)
+        if not url or url.startswith("memory://"):
+            return InMemoryOrderRepository(generated=True)
+        raise ValueError(f"ORDER_REPOSITORY_URL non supportée : {url.split('://')[0]}://")
 
     def get_settings(self) -> Settings:
         return self._settings
