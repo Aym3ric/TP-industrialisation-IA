@@ -15,8 +15,11 @@ Conséquence : `api/` n'importent **jamais** la couche des implémentations.
 Changer de base de données, c'est modifier ce fichier, et un seul test.
 Principe SOLID.
 """
+from __future__ import annotations
+
 import logging
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from ..config import Settings
 from ..domain.entities import ModelEntity
@@ -28,7 +31,11 @@ from ..infrastructure.model_repository import ModelRepository
 from ..infrastructure.order_repository import OrderRepository
 from .learning.ml_pipeline import MLPipeline
 from .learning.ml_predict import MLPredict
-from .learning.ml_trainer import MLTrainer
+
+if TYPE_CHECKING:
+    # MLflow (importé par ml_trainer) n'est installé que dans l'image `train` :
+    # l'API ne doit pas en dépendre (requirements.txt vs requirements-train.txt).
+    from .learning.ml_trainer import MLTrainer
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +93,8 @@ class Core:
                 MLPredict(self.model_pipeline) if self.model_pipeline is not None else None
             )
         else:
+            from .learning.ml_trainer import MLTrainer  # import paresseux : voir en-tête
+
             self.model_pipeline = MLPipeline().get_model_pipeline()
             self.model_trainer = MLTrainer(self.model_pipeline)
             self.predict_service = MLPredict(self.model_pipeline)
