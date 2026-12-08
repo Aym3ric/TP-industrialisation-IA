@@ -1,6 +1,6 @@
-# ADR 0006 : Source de données des commandes, MongoDB (base analytique)
+# ADR-0006 — PostgreSQL, MongoDB ou autre ? Source de données des commandes : MongoDB (base analytique)
 
-- **Statut** : Accepté
+- **Statut** : Accepté — mis en œuvre (`MongoOrderRepository`, `MongoOrderFeed`) ; l'orchestration du réentraînement a été décidée dans l'[ADR-0013](0013-orchestration-batch-airflow.md)
 - **Date** : 2026-10-29
 - **Décideur** : Aymeric Thevenet
 - **Périmètre** : `OrderRepository` (`src/livraison_express_lite/infrastructure/order_repository.py`)
@@ -65,6 +65,16 @@ Inconvénients :
 - Aucune authentification : n'importe quel processus du réseau peut lire ou modifier les données.
 - Dépendance à l'ETL : s'il s'arrête, les données vieillissent sans alerte.
 - Schéma non imposé : un document mal formé peut arriver sans erreur à l'insertion.
+
+### Option C : autre source
+
+Trois variantes ont été envisagées :
+
+- **Réplique en lecture de PostgreSQL** dédiée à la Data : protège la production des requêtes d'entraînement, mais garde les trois schémas historiques, et créer une réplique sur une base que personne n'administre plus depuis 2023 est un projet à part entière.
+- **API ou export de l'ERP** : passe par l'éditeur, mais l'ERP Pro 2015 n'expose pas d'API documentée ; un export périodique (CSV) retarde les données et ne permet pas le temps réel.
+- **Capture de changements (CDC, Debezium → Kafka)** vers une base propre à l'application : la solution de référence à grande échelle, mais elle double l'ETL existant et ajoute un cluster à exploiter, pour un besoin que la base analytique couvre déjà.
+
+Aucune n'apporte assez par rapport à l'option B pour justifier son coût aujourd'hui. La CDC reste l'évolution naturelle si l'ETL existant devient un point de faiblesse.
 
 ## Décision
 

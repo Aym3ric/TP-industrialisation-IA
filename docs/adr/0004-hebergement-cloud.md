@@ -1,6 +1,6 @@
 # ADR-0004 — Cloud, on-premise ou local ? Et quels services cloud
 
-**Statut :** Accepté comme cible — phase actuelle sur une VM Azure France Central ([ADR-0008](0008-automatisation-deploiement.md), [budget](../budget.md))
+**Statut :** Accepté comme cible — phase actuelle sur une VM Azure France Central ([ADR-0012](0012-automatisation-deploiement.md), [budget](../budget.md))
 **Date :** 09/10/2026
 
 ## Contexte

@@ -1,6 +1,6 @@
 # Estimation budgétaire
 
-Coût mensuel de faire tourner Livraison Express Lite, pour la phase actuelle ([ADR-0008](adr/0008-automatisation-deploiement.md) : une VM + Docker Compose) et pour la cible managée ([ADR-0004](adr/0004-hebergement-cloud.md) : Azure Container Apps).
+Coût mensuel de faire tourner Livraison Express Lite, pour la phase actuelle ([ADR-0012](adr/0012-automatisation-deploiement.md) : une VM + Docker Compose) et pour la cible managée ([ADR-0004](adr/0004-hebergement-cloud.md) : Azure Container Apps).
 
 > **Tarifs indicatifs.** Il s'agit des prix publics Azure à l'usage, région *France Central* (données en UE, cf. [RGPD](rgpd.md)), hors taxes, arrondis à l'euro, sans remise négociée. À confirmer avec le [calculateur de prix Azure](https://azure.microsoft.com/pricing/calculator/) avant tout engagement : les prix changent et dépendent de la région.
 
@@ -59,7 +59,7 @@ La cible coûte environ **+110 €/mois**. En échange : autoscaling, haute disp
 | Suivi du modèle : alertes de dérive, revue des réentraînements | ~1 j/mois | ~1 j/mois |
 | **Total, à 500 €/jour (TJM MLOps indicatif)** | **~1 500 €/mois** | **~750 €/mois** |
 
-Le coût total de possession est donc proche entre les deux options : **~1 700 €/mois** sur VM contre **~1 050 €/mois** en managé. La différence d'infrastructure est compensée par le temps d'exploitation. La VM reste le bon choix **tant que l'équipe a déjà la compétence Docker et que la charge est stable**. La migration (ADR-0008, option C) se justifie dès que la disponibilité devient contractuelle ou que l'exploitation dépasse ~1 jour par mois.
+Le coût total de possession est donc proche entre les deux options : **~1 700 €/mois** sur VM contre **~1 050 €/mois** en managé. La différence d'infrastructure est compensée par le temps d'exploitation. La VM reste le bon choix **tant que l'équipe a déjà la compétence Docker et que la charge est stable**. La migration (ADR-0012, option C) se justifie dès que la disponibilité devient contractuelle ou que l'exploitation dépasse ~1 jour par mois.
 
 ## Leviers d'économie
 

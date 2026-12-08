@@ -40,7 +40,7 @@ flowchart LR
 1. **Entraînement** (`train`) : les commandes sont lues dans la base analytique MongoDB alimentée par l'ETL (`ORDER_REPOSITORY_URL=mongodb://…`, [ADR-0006](docs/adr/0006-source-de-donnees-des-commandes.md)) ou, en local et dans les tests, générées de façon reproductible (`memory://`, graine `42`). Elles sont transformées (imputation, standardisation, one-hot), puis une régression logistique est entraînée. Les métriques partent dans MLflow et le modèle est écrit dans `MODEL_PATH`.
 2. **Service** (`serve` ou `predict`) : le modèle est chargé **une seule fois**. Pour chaque commande, il calcule une probabilité, comparée au seuil `MODEL_THRESHOLD` pour produire la décision.
 
-L'API ne réentraîne jamais le modèle : l'entraînement est un job contrôlé, pas un endpoint public. En production, c'est Airflow qui le relance quand assez de nouvelles commandes sont arrivées ([ADR-0009](docs/adr/0009-orchestration-batch-airflow.md)).
+L'API ne réentraîne jamais le modèle : l'entraînement est un job contrôlé, pas un endpoint public. En production, c'est Airflow qui le relance quand assez de nouvelles commandes sont arrivées ([ADR-0013](docs/adr/0013-orchestration-batch-airflow.md)).
 
 Vue d'ensemble des composants (API, MongoDB, Airflow, monitoring, CI/CD) : [docs/architecture.md](docs/architecture.md).
 

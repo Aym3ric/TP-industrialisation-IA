@@ -1,4 +1,4 @@
-# ADR-0009 — Réentraînement par lot orchestré par Airflow, déclenché par le volume de données
+# ADR-0013 — Réentraînement par lot orchestré par Airflow, déclenché par le volume de données
 
 **Statut :** Accepté
 **Date :** 17/11/2026
@@ -34,5 +34,5 @@ check_new_orders ──► train ──► remember_order_count ──► reload
 
 * **Accès à Docker.** Airflow n'accède pas au socket Docker brut : il passe par `docker-socket-proxy`, limité à l'API des conteneurs et non publié.
 * **Traçabilité.** Chaque réentraînement est tracé à la fois dans Airflow (exécution, durée, logs) et dans MLflow (métriques, volume `mlruns`).
-* **Âge du modèle.** Si le DAG s'arrête, l'alerte `ModeleTropAncien` ([ADR-0010](0010-monitoring.md)) se déclenche au-delà de 7 jours.
+* **Âge du modèle.** Si le DAG s'arrête, l'alerte `ModeleTropAncien` ([ADR-0008](0008-monitoring-metriques.md)) se déclenche au-delà de 7 jours.
 * **Évolution.** La porte qualité (comparer le nouveau modèle à celui en service avant `reload_api`) est la prochaine tâche à ajouter au DAG.
