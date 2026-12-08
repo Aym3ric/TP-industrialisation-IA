@@ -16,7 +16,7 @@ flowchart LR
     end
 
     ci1 -->|PR verte, revue| develop[(develop)]
-    develop -->|branche release/x.y.z| rel
+    develop -->|merge dans release| rel
     rel -->|images rc| ghcr[(ghcr.io)]
     rel -->|PR release → main| main[(main)]
     main --> dep --> ghcr
@@ -34,7 +34,7 @@ flowchart LR
 |---|---|---|---|---|
 | `feature/*` | une fonctionnalité | `develop` | `develop` (PR) | `ci.yml` |
 | `develop` | intégration continue des fonctionnalités | — | `release/*` | `ci.yml` |
-| `release/*` (ou `release`) | stabilisation d'une version, images candidates | `develop` | `main` + `develop` | `release.yml` |
+| `release` | stabilisation d'une version (celle de `pyproject.toml`), images candidates | `develop` | `main` (puis `main` → `develop`) | `release.yml` |
 | `main` | ce qui est en production | — | — | `deploy.yml` |
 | `hotfix/*` | correctif urgent de production | `main` | `main` + `develop` | `ci.yml` |
 
@@ -65,7 +65,7 @@ Déclenchée sur chaque PR vers `develop`, `main` ou `release/*`, et sur chaque 
 
 ### 2. Release candidate : [release.yml](../.github/workflows/release.yml)
 
-Déclenchée par un push sur `release` ou `release/*`. Elle rejoue **toute** la CI (`workflow_call` de `ci.yml`). Si tout passe, elle construit les images `prod` (API, sans MLflow) et `train` (job d'entraînement), puis les publie sur `ghcr.io/<owner>/<repo>[-train]` :
+Déclenchée par un push sur `release` (ou une branche `release/*` si l'on renomme un jour la branche longue durée : Git n'accepte pas les deux à la fois). Elle rejoue **toute** la CI (`workflow_call` de `ci.yml`). Si tout passe, elle construit les images `prod` (API, sans MLflow) et `train` (job d'entraînement), puis les publie sur `ghcr.io/<owner>/<repo>[-train]` :
 
 - `X.Y.Z-rc.N` : X.Y.Z lu dans `pyproject.toml`, N = numéro d'exécution ;
 - `release` : la dernière candidate.
