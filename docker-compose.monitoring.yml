@@ -1,0 +1,110 @@
+# Supervision de la chaîne complète (API + modèle + MongoDB), à superposer à la prod :
+#
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.monitoring.yml \
+#     [-f docker-compose.airflow.yml] [--profile erp-simulation] up --build -d
+#
+# Grafana    : http://127.0.0.1:3000 (GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD),
+#              tableau de bord « Livraison Express — production » provisionné.
+# Prometheus : http://127.0.0.1:9090 (métriques brutes, onglet Alerts).
+#
+# Prérequis : MONGO_MONITOR_PASSWORD défini dans .env.prod AVANT la création du volume
+# MongoDB (le compte de supervision est créé par mongo/init-app-user.js).
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d   # 15 jours d'historique, puis purge
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      api:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  # Statistiques MongoDB (disponibilité, connexions, opérations, taille de `orders`).
+  # Compte `clusterMonitor` uniquement : aucun accès en lecture aux commandes.
+  mongodb-exporter:
+    <<: *hardening
+    image: percona/mongodb_exporter:0.44.0
+    command:
+      - --collect-all
+      - --compatible-mode
+    environment:
+      # Variable plutôt qu'argument : le mot de passe n'apparaît pas dans `ps`.
+      MONGODB_URI: mongodb://${MONGO_MONITOR_USER:-monitoring}:${MONGO_MONITOR_PASSWORD:?MONGO_MONITOR_PASSWORD manquant (.env.prod)}@mongodb:27017/admin
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    # Pas de `ports:` : seul Prometheus le lit, sur le réseau Compose.
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD manquant (.env.prod)}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # Aucune donnée d'usage envoyée à l'éditeur (RGPD, docs/rgpd.md)
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/livraison-express.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+volumes:
+  prometheus_data:
+  grafana_data:

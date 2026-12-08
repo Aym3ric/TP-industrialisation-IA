@@ -55,6 +55,9 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD manquant (.env.prod)}
       MONGO_APP_USER: ${MONGO_APP_USER}
       MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+      # Compte de supervision (optionnel, voir docker-compose.monitoring.yml)
+      MONGO_MONITOR_USER: ${MONGO_MONITOR_USER:-monitoring}
+      MONGO_MONITOR_PASSWORD: ${MONGO_MONITOR_PASSWORD:-}
     volumes:
       - mongo_data:/data/db
       - ./mongo/init-app-user.js:/docker-entrypoint-initdb.d/01-init-app-user.js:ro

@@ -1,0 +1,10 @@
+# Tableaux de bord versionnés dans le dépôt (monitoring/grafana/dashboards).
+apiVersion: 1
+providers:
+  - name: livraison-express
+    folder: Livraison Express
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

@@ -6,3 +6,17 @@ db.getSiblingDB("livraison_express").createUser({
   pwd: process.env.MONGO_APP_PASSWORD,
   roles: [{ role: "readWrite", db: "livraison_express" }],
 });
+
+// Compte de supervision (mongodb-exporter, docker-compose.monitoring.yml) : lecture des
+// statistiques du serveur uniquement (clusterMonitor), aucun accès aux commandes.
+// Créé seulement si MONGO_MONITOR_PASSWORD est défini dans .env.prod.
+if (process.env.MONGO_MONITOR_PASSWORD) {
+  db.getSiblingDB("admin").createUser({
+    user: process.env.MONGO_MONITOR_USER || "monitoring",
+    pwd: process.env.MONGO_MONITOR_PASSWORD,
+    roles: [
+      { role: "clusterMonitor", db: "admin" },
+      { role: "read", db: "local" },
+    ],
+  });
+}
