@@ -28,7 +28,9 @@ x-app: &app
   build:
     context: .
     target: prod
-  image: livraison-express-lite:latest
+  # Local : image construite (`up --build`). Serveur : image publiée par la CI
+  # (APP_IMAGE=ghcr.io/…, APP_TAG=sha-…), voir scripts/deploy.sh et ADR-0008.
+  image: ${APP_IMAGE:-livraison-express-lite}:${APP_TAG:-latest}
   environment: &app-env
     ENVIRONMENT: prod
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -88,7 +90,7 @@ services:
     build:
       context: .
       target: train
-    image: livraison-express-lite-train:latest
+    image: ${TRAIN_IMAGE:-livraison-express-lite-train}:${APP_TAG:-latest}
     command: ["python", "-m", "src.livraison_express_lite", "train"]
     restart: "no"
     environment:
