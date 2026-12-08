@@ -20,3 +20,12 @@ if (process.env.MONGO_MONITOR_PASSWORD) {
     ],
   });
 }
+
+// RGPD — limitation de la conservation (docs/rgpd.md) : MongoDB supprime
+// automatiquement les commandes dont `order_date` dépasse la durée de conservation
+// (3 ans par défaut). Index TTL : purge en continu, sans tâche planifiée.
+const retentionDays = parseInt(process.env.MONGO_RETENTION_DAYS || "1095", 10);
+db.getSiblingDB("livraison_express").orders.createIndex(
+  { order_date: 1 },
+  { name: "rgpd_retention", expireAfterSeconds: retentionDays * 86400 },
+);

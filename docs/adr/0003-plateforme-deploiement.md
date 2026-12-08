@@ -1,6 +1,6 @@
-# ADR-0002 — Quelle plateforme de déploiement pour l'API d'inférence
+# ADR-0003 — Quelle plateforme de déploiement pour l'API d'inférence
 
-**Status :** Proposé
+**Statut :** Accepté — conteneurs en place ; plateforme managée = cible, la phase actuelle tourne sous Docker Compose sur une VM ([ADR-0008](0008-automatisation-deploiement.md))
 **Date :** 09/10/2026
 
 ## Contexte
@@ -30,6 +30,6 @@ Nous devons choisir sur quoi l'API s'exécute, de manière reproductible d'un en
 
 ## Conséquence
 * Ajouter un `Dockerfile` (image Python slim, utilisateur non-root) et exposer le prédicteur via un serveur HTTP (ex : FastAPI + Uvicorn).
-* Conformément à l'ADR-0000, les artéfacts (`.joblib`, `features.json`) sont embarqués dans l'image : **le tag de l'image correspond à la version du modèle** (`model_version`).
+* Conformément à l'ADR-0002, les artéfacts (`.joblib`, `features.json`) sont embarqués dans l'image : **le tag de l'image correspond à la version du modèle** (`model_version`).
 * Ajouter un endpoint de santé (`/health`) utilisé par la plateforme pour les sondes de disponibilité.
 * Si le nombre de services augmente fortement, cette décision devra être réévaluée au profit de l'option C.

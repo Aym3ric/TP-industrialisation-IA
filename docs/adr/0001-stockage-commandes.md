@@ -1,6 +1,6 @@
 # ADR-0001 — Où stocker les commandes (Historique d'Inférence)
 
-**Status :** Proposé
+**Statut :** Accepté — précisé par [ADR-0006](0006-source-de-donnees-des-commandes.md) (la base MongoDB est la base analytique alimentée par l'ETL)
 **Date :** 06/10/2026
 
 ## Contexte

@@ -1,10 +1,10 @@
-# ADR-0005 — Comment sécuriser les entrées, les sorties et l'accès à la donnée
+# ADR-0007 — Comment sécuriser les entrées, les sorties et l'accès à la donnée
 
-**Status :** Proposé
+**Statut :** Accepté — partiellement mis en œuvre (validation des entrées, secrets, conteneurs durcis) ; authentification de l'API encore à faire (README, Limites connues)
 **Date :** 09/10/2026
 
 ## Contexte
-L'API reçoit des commandes depuis des systèmes externes, renvoie une décision d'éligibilité et enregistre chaque commande et sa prédiction dans Cosmos DB for MongoDB (ADR-0001, ADR-0003). Les données comportent des informations commerciales (`order_value_eur`, `customer_type`, `delivery_zone`) qui doivent être protégées (RGPD, secret commercial).
+L'API reçoit des commandes depuis des systèmes externes, renvoie une décision d'éligibilité et enregistre chaque commande et sa prédiction dans Cosmos DB for MongoDB (ADR-0001, ADR-0004). Les données comportent des informations commerciales (`order_value_eur`, `customer_type`, `delivery_zone`) qui doivent être protégées (RGPD, secret commercial).
 Aujourd'hui, `predict_single` ne vérifie que la **présence** des variables : ni les types, ni les bornes, ni les valeurs catégorielles ne sont contrôlés, et l'API n'a aucune authentification.
 Trois surfaces sont à sécuriser : **les entrées**, **les sorties** et **l'accès à la donnée**.
 
