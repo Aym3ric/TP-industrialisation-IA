@@ -1,6 +1,6 @@
 # ADR-0005 — Quelle stratégie de déploiement
 
-**Statut :** Accepté comme cible (Container Apps) — remplacé pour la phase actuelle par [ADR-0008](0008-automatisation-deploiement.md) (rolling update + rollback automatique)
+**Statut :** Accepté comme cible (Container Apps) — remplacé pour la phase actuelle par [ADR-0012](0012-automatisation-deploiement.md) (rolling update + rollback automatique)
 **Date :** 09/10/2026
 
 ## Contexte

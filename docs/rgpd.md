@@ -77,7 +77,7 @@ L'**ERP est la source de vérité** : les demandes d'accès, de rectification, d
 ## 7. AIPD et AI Act
 
 - **Analyse d'impact (AIPD, art. 35)** : non requise *a priori*. Aucun des critères de la liste de la CNIL n'est réuni en nombre suffisant : pas de donnée sensible, pas de personne vulnérable, pas d'effet juridique, pas de croisement de sources, pas de surveillance systématique. À réévaluer si de nouvelles variables sont ajoutées (adresse exacte, historique du client).
-- **AI Act** : le système n'entre dans aucun cas de l'annexe III (pas de crédit, d'emploi, d'éducation ni de service essentiel). C'est un **système à risque minimal**, sans obligation spécifique. Bonnes pratiques retenues malgré tout : documentation du modèle (model card, `GET /model`), journalisation des versions, surveillance de la dérive ([ADR-0010](adr/0010-monitoring.md)), supervision humaine par le logisticien.
+- **AI Act** : le système n'entre dans aucun cas de l'annexe III (pas de crédit, d'emploi, d'éducation ni de service essentiel). C'est un **système à risque minimal**, sans obligation spécifique. Bonnes pratiques retenues malgré tout : documentation du modèle (model card, `GET /model`), journalisation des versions, surveillance de la dérive ([ADR-0011](adr/0011-monitoring-performance-ml.md)), supervision humaine par le logisticien.
 
 ## 8. Fiche du registre des traitements (art. 30)
 

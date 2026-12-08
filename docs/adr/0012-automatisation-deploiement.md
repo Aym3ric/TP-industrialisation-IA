@@ -1,4 +1,4 @@
-# ADR-0008 — Automatisation du déploiement : VM + Docker Compose, piloté par GitHub Actions
+# ADR-0012 — Automatisation du déploiement : VM + Docker Compose, piloté par GitHub Actions
 
 **Statut :** Accepté — remplace [ADR-0005](0005-strategie-deploiement.md) pour la phase actuelle
 **Date :** 08/12/2026
@@ -42,6 +42,6 @@ Stratégie : **rolling update avec rollback automatique**, sur une seule instanc
 
 * **Interruption courte.** Pendant le redémarrage de l'API, il y a quelques secondes d'indisponibilité, acceptées à ce stade. Pour l'éviter, il faudra deux répliques derrière un reverse proxy, ou l'option C.
 * **Secrets** dans l'environnement GitHub `production` : `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (clé dédiée, sans mot de passe, limitée à un utilisateur membre du groupe `docker`), `DEPLOY_KNOWN_HOSTS` (empreinte épinglée, pas de *trust on first use*) et `DEPLOY_PATH`. Le jeton de lecture du registre est le `GITHUB_TOKEN` éphémère du job.
-* **Images et modèle découplés.** Le déploiement ne réentraîne pas : le modèle du volume `models` est conservé. Le réentraînement relève d'Airflow ([ADR-0009](0009-orchestration-batch-airflow.md)).
-* **Promotion de modèle.** La porte qualité de l'ADR-0005 (métriques du nouveau modèle ≥ modèle en service) reste à brancher dans le DAG. En attendant, l'alerte `QualiteModeleInsuffisante` ([ADR-0010](0010-monitoring.md)) signale une régression.
+* **Images et modèle découplés.** Le déploiement ne réentraîne pas : le modèle du volume `models` est conservé. Le réentraînement relève d'Airflow ([ADR-0013](0013-orchestration-batch-airflow.md)).
+* **Promotion de modèle.** La porte qualité de l'ADR-0005 (métriques du nouveau modèle ≥ modèle en service) reste à brancher dans le DAG. En attendant, l'alerte `QualiteModeleInsuffisante` ([ADR-0008](0008-monitoring-metriques.md)) signale une régression.
 * **Réversibilité.** La migration vers Container Apps ne touche ni le code ni les images : seul le job `deploy` change (déploiement de révision au lieu de SSH).

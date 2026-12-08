@@ -1,5 +1,5 @@
 # Mise en production : à chaque fusion sur main (release validée), on publie la
-# version finale puis on la déploie sur le serveur de production (ADR-0008,
+# version finale puis on la déploie sur le serveur de production (ADR-0012,
 # docs/ci-cd.md).
 #
 #   1. publish : images prod + train taguées X.Y.Z, sha-<commit> et latest sur ghcr.io
