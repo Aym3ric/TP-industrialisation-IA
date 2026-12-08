@@ -1,0 +1,120 @@
+# Mise en production : à chaque fusion sur main (release validée), on publie la
+# version finale puis on la déploie sur le serveur de production (ADR-0008,
+# docs/ci-cd.md).
+#
+#   1. publish : images prod + train taguées X.Y.Z, sha-<commit> et latest sur ghcr.io
+#   2. deploy  : (si vars.DEPLOY_ENABLED == 'true') approbation manuelle via
+#                l'environnement GitHub `production`, puis sur le serveur en SSH :
+#                pull de l'image sha-<commit>, redémarrage de l'API, attente du
+#                healthcheck, retour automatique à la version précédente en cas d'échec.
+#
+# Secrets (Settings → Environments → production) :
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (clé privée dédiée), DEPLOY_KNOWN_HOSTS
+#   (empreinte du serveur : pas de « trust on first use »), DEPLOY_PATH (dossier distant
+#   contenant .env.prod, jamais versionné).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Jamais deux déploiements en parallèle ; un déploiement en cours n'est pas annulé.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publication de la version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authentification à ghcr.io
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Version
+        id: meta
+        run: |
+          VERSION=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          # Le déploiement cible le tag immuable du commit, pas `latest`.
+          echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      # Le code de main est celui de la release déjà testée (release.yml) : on
+      # reconstruit (le stage `test` du Dockerfile rejoue lint + tests) et on publie.
+      - name: Build & push
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          for TARGET in prod train; do
+            NAME="$IMAGE"; [ "$TARGET" = train ] && NAME="$IMAGE-train"
+            docker build --target "$TARGET" \
+              --label "org.opencontainers.image.version=$VERSION" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "$NAME:$VERSION" -t "$NAME:$TAG" -t "$NAME:latest" .
+            for T in "$VERSION" "$TAG" latest; do docker push "$NAME:$T"; done
+          done
+
+  deploy:
+    name: Déploiement en production
+    needs: publish
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Règles de protection de l'environnement : relecteur obligatoire = porte manuelle.
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SSH: ssh -i ~/.ssh/deploy -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      APP_IMAGE: ${{ needs.publish.outputs.image }}
+      APP_TAG: ${{ needs.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clé SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      # Uniquement la configuration d'exécution : ni code, ni secrets (le .env.prod
+      # est créé une fois sur le serveur, hors dépôt).
+      - name: Copie de la configuration
+        run: |
+          tar -czf - docker-compose.prod.yml docker-compose.monitoring.yml docker-compose.airflow.yml \
+            mongo monitoring airflow scripts/deploy.sh \
+            | $SSH "mkdir -p '$DEPLOY_PATH' && tar -xzf - -C '$DEPLOY_PATH'"
+
+      # Le jeton GITHUB_TOKEN (lecture des packages) expire à la fin du job.
+      - name: Déploiement (rollback automatique si l'API n'est pas saine)
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | $SSH "docker login ghcr.io -u '${{ github.actor }}' --password-stdin"
+          $SSH "cd '$DEPLOY_PATH' && APP_IMAGE='$APP_IMAGE' APP_TAG='$APP_TAG' bash scripts/deploy.sh"
+
+      - name: Déconnexion du registre
+        if: always()
+        run: $SSH "docker logout ghcr.io" || true

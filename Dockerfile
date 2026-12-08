@@ -22,6 +22,8 @@ ENV PIP_NO_CACHE_DIR=1 \
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
+WORKDIR /build
+
 # Copié seul avant le code : la couche des dépendances reste en cache tant que
 # requirements.txt ne change pas, même si le code change.
 COPY requirements.txt .
@@ -43,7 +45,7 @@ FROM deps-train AS test
 
 WORKDIR /app
 
-COPY requirements-dev.txt ./
+COPY requirements.txt requirements-train.txt requirements-dev.txt ./
 RUN pip install -r requirements-dev.txt
 
 # Tout le contexte filtré par .dockerignore : code, tests, order.json.
