@@ -66,12 +66,12 @@ services:
       - mongo_data:/data/db
       - ./mongo/init-app-user.js:/docker-entrypoint-initdb.d/01-init-app-user.js:ro
     # Pas de `ports:` : MongoDB n'est joignable que depuis le réseau Compose.
+    # Rootless : l'utilisateur `mongodb` de l'image (UID 999), propriétaire de /data/db.
+    # L'entrypoint n'a alors ni chown ni changement d'utilisateur à faire : aucune
+    # capacité Linux n'est nécessaire, y compris au redémarrage sur un volume existant.
+    user: "999:999"
     cap_drop:
       - ALL
-    cap_add:                    # nécessaires à l'entrypoint pour passer à l'utilisateur mongodb
-      - CHOWN
-      - SETUID
-      - SETGID
     security_opt:
       - no-new-privileges:true
     healthcheck:

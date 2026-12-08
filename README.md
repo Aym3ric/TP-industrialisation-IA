@@ -168,7 +168,7 @@ Le [Dockerfile](Dockerfile) multi-stage produit trois images :
 | Données | jeu figé de 1 000 commandes ERP (`seed`), identique à chaque run | MongoDB alimentée par l'ETL (simulateur ERP via le profil `erp-simulation`) |
 | Contrôles | **`etl-check`** (contrat de données, étiquettes) puis **`smoke-test`** (prédictions, flux SSE, métriques) | healthchecks, redémarrage automatique |
 | Persistance | aucune : MongoDB et MLflow en mémoire | volumes nommés (base, modèle, suivi MLflow) |
-| MongoDB | sans authentification, non publiée | authentification, compte applicatif limité, compte de supervision, **TTL RGPD**, non publiée |
+| MongoDB | sans authentification, non publiée | **non-root** (UID 999, aucune capacité), authentification, compte applicatif limité, compte de supervision, **TTL RGPD**, non publiée |
 | Secrets | aucun | `.env.prod` obligatoire (copie de [.env.prod.example](.env.prod.example)) |
 | API | `127.0.0.1:8001`, `LOG_LEVEL=DEBUG` | `127.0.0.1:8000`, `LOG_LEVEL=INFO` |
 

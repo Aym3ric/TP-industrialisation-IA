@@ -36,7 +36,11 @@ wait_healthy() {
 previous="$(cat "$STATE_FILE" 2>/dev/null || true)"
 echo "Déploiement de $APP_IMAGE:$APP_TAG (version précédente : ${previous:-aucune})"
 
-compose "$APP_TAG" pull api train
+# DEPLOY_SKIP_PULL=1 : images déjà présentes localement (répétition du déploiement et
+# du rollback sur un poste, sans registre).
+if [[ "${DEPLOY_SKIP_PULL:-0}" != 1 ]]; then
+  compose "$APP_TAG" pull api train
+fi
 
 # Premier déploiement : toute la pile (MongoDB, entraînement initial, API).
 # Ensuite : seule l'API redémarre, le modèle du volume `models` est conservé
@@ -49,8 +53,9 @@ fi
 
 if wait_healthy "$APP_TAG"; then
   echo "$APP_TAG" > "$STATE_FILE"
-  # Image du job `train` à jour pour le prochain réentraînement Airflow.
-  compose "$APP_TAG" create --no-build --no-deps train >/dev/null
+  # Conteneur du job `train` recréé sur la nouvelle image, sans le lancer : le
+  # prochain réentraînement Airflow (qui démarre ce conteneur) utilisera cette version.
+  compose "$APP_TAG" up --no-start --no-build --no-deps train
   echo "Déploiement réussi : $APP_TAG"
   exit 0
 fi
