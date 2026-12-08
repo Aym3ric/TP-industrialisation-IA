@@ -414,7 +414,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 1e-9)",
+          "expr": "(sum(rate(http_requests_total{status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_requests_total[5m])), 1e-9)",
           "legendFormat": "5xx"
         }
       ],
@@ -627,7 +627,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "mongodb_collstats_count{database=\"livraison_express\", collection=\"orders\"} or mongodb_livraison_express_orders_count",
+          "expr": "mongodb_collstats_storageStats_count{database=\"livraison_express\", collection=\"orders\"}",
           "legendFormat": "orders"
         }
       ],
@@ -654,7 +654,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "mongodb_connections{state=\"current\"} or mongodb_ss_connections{conn_type=\"current\"}",
+          "expr": "mongodb_connections{state=\"current\"}",
           "legendFormat": "connexions"
         }
       ],
