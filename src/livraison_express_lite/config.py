@@ -38,3 +38,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     # Version du modèle servi (provisoire, voir ADR-0002).
     model_version: str = "1.0.0"
+    # Flux temps réel des commandes express (GET /stream/express, page /logisticien).
+    # Actif seulement si ORDER_REPOSITORY_URL pointe vers une base qui fournit un flux.
+    stream_enabled: bool = True
+    # Intervalle de lecture des nouvelles commandes, en secondes.
+    stream_poll_seconds: float = 2.0

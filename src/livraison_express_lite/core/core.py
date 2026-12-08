@@ -26,8 +26,10 @@ from ..domain.entities import ModelEntity
 from ..domain.labeling import simulated_express_label
 from ..infrastructure.implementation.dev.in_memory_order_repository import InMemoryOrderRepository
 from ..infrastructure.implementation.file.file_model_repository import FileModelRepository
+from ..infrastructure.implementation.mongo.mongo_order_feed import MongoOrderFeed
 from ..infrastructure.implementation.mongo.mongo_order_repository import MongoOrderRepository
 from ..infrastructure.model_repository import ModelRepository
+from ..infrastructure.order_feed import OrderFeed
 from ..infrastructure.order_repository import OrderRepository
 from .learning.ml_pipeline import MLPipeline
 from .learning.ml_predict import MLPredict
@@ -51,6 +53,7 @@ class Core:
     _settings: Settings
 
     order_repository: OrderRepository
+    order_feed: OrderFeed | None
     model_repository: ModelRepository
     model_trainer: MLTrainer
     model_pipeline: MLPipeline
@@ -83,6 +86,7 @@ class Core:
         logger.info("Initialisation du contexte d'exécution")
 
         self.order_repository = self.build_order_repository(self._settings.order_repository_url)
+        self.order_feed = self.build_order_feed(self._settings.order_repository_url)
         self.model_repository = self.build_model_repository(self._settings.model_path)
         if load_model:
             self.model_pipeline = self.model_repository.load(self._settings.model_version)
@@ -121,6 +125,17 @@ class Core:
         raise ValueError(f"ORDER_REPOSITORY_URL non supportée : {url.split('://')[0]}://")
 
     @staticmethod
+    def build_order_feed(url: str) -> OrderFeed | None:
+        """Flux des nouvelles commandes pour le temps réel, s'il existe.
+
+        `mongodb://...` → lecture incrémentale de la base analytique. `memory://` →
+        aucun flux externe : seules les prédictions de `POST /predict` sont diffusées.
+        """
+        if url.startswith(("mongodb://", "mongodb+srv://")):
+            return MongoOrderFeed.from_url(url)
+        return None
+
+    @staticmethod
     def build_model_repository(location: str) -> ModelRepository:
         """Choisit le stockage des artefacts d'après `MODEL_PATH` (ADR-0002).
 
@@ -141,6 +156,10 @@ class Core:
     def get_order_repository(self) -> OrderRepository:
         """Dépôt des commandes retenu par la configuration."""
         return self.order_repository
+
+    def get_order_feed(self) -> OrderFeed | None:
+        """Flux des nouvelles commandes, ou `None` sans source temps réel."""
+        return self.order_feed
 
     def get_model_repository(self) -> ModelRepository:
         """Dépôt des artefacts du modèle."""
