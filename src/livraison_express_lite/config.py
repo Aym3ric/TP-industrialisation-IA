@@ -19,7 +19,10 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_file=".env",
-        env_file_encoding="utf-8"
+        env_file_encoding="utf-8",
+        # Une clé présente mais vide (`MODEL_THRESHOLD=` dans .env.example) prend la
+        # valeur par défaut, au lieu d'échouer à convertir "" en nombre.
+        env_ignore_empty=True,
     )
 
     # Graine aléatoire
