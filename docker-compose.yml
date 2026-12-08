@@ -44,6 +44,11 @@ services:
   # (`docker compose run --rm train`).
   train:
     <<: *app
+    # Image `train` (MLflow inclus) : l'image `prod` de l'API ne contient pas MLflow.
+    build:
+      context: .
+      target: train
+    image: livraison-express-lite-train:latest
     command: ["python", "-m", "src.livraison_express_lite", "train"]
     restart: "no"
     environment:

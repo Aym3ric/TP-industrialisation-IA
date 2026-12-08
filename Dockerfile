@@ -1,12 +1,16 @@
-# Construire l'image de production (cible par défaut) :
-#   docker build -t livraison-express-lite .
-# Construire uniquement l'image de test :
-#   docker build --target test -t livraison-express-lite:test .
+# Deux images d'exécution sortent de ce fichier :
+#   - prod  (cible par défaut) : l'API. Sans MLflow, sans outils de test.
+#       docker build -t livraison-express-lite .
+#   - train : le job d'entraînement (API + MLflow), lancé par Compose / Airflow.
+#       docker build --target train -t livraison-express-lite-train .
+# Et une image de vérification :
+#   - test : lint + tests + entraînement de fumée. Si elle échoue, rien n'est produit.
+#       docker build --target test -t livraison-express-lite:test .
 
 ARG PYTHON_VERSION=3.13
 
 # -----------------------------------------------------------------------------
-# Stage 0 — deps : dépendances de l'application dans un environnement virtuel.
+# Stage 0 — deps : dépendances d'EXÉCUTION de l'API dans un environnement virtuel.
 # Image complète : compilateurs et en-têtes disponibles si une roue manque.
 # -----------------------------------------------------------------------------
 FROM python:${PYTHON_VERSION}-bookworm AS deps
@@ -18,23 +22,33 @@ ENV PIP_NO_CACHE_DIR=1 \
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
+WORKDIR /build
+
 # Copié seul avant le code : la couche des dépendances reste en cache tant que
 # requirements.txt ne change pas, même si le code change.
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 # -----------------------------------------------------------------------------
-# Stage 1 — test : dépendances de test + vérifications + entraînement du modèle.
+# Stage 1 — deps-train : + MLflow et ses dépendances (pyarrow, SQLAlchemy…).
+# -----------------------------------------------------------------------------
+FROM deps AS deps-train
+
+COPY requirements-train.txt .
+RUN pip install -r requirements-train.txt
+
+# -----------------------------------------------------------------------------
+# Stage 2 — test : dépendances de test + vérifications + entraînement du modèle.
 # Si une étape échoue, le build échoue : aucune image de prod n'est produite.
 # -----------------------------------------------------------------------------
-FROM deps AS test
+FROM deps-train AS test
 
 WORKDIR /app
 
-COPY requirements.txt requirements-dev.txt ./
+COPY requirements.txt requirements-train.txt requirements-dev.txt ./
 RUN pip install -r requirements-dev.txt
 
-# Tout le contexte filtré par .dockerignore : code, tests éventuels, order.json.
+# Tout le contexte filtré par .dockerignore : code, tests, order.json.
 COPY . .
 
 ENV MODEL_PATH=/app/models/express_delivery_model.joblib \
@@ -49,29 +63,29 @@ RUN python -m src.livraison_express_lite train \
  && python -m src.livraison_express_lite predict --file order.json
 
 # -----------------------------------------------------------------------------
-# Stage 2 — slim-venv : venv nettoyé de ce qui ne sert pas à l'exécution.
-# Fait dans un stage à part : les fichiers supprimés n'existent dans aucune
-# couche de l'image finale (un `rm` dans l'image prod ne la réduirait pas).
+# Stage 3 — slim-venv / slim-venv-train : venv nettoyés de ce qui ne sert pas à
+# l'exécution. Fait dans des stages à part : les fichiers supprimés n'existent dans
+# aucune couche des images finales (un `rm` dans l'image finale ne la réduirait pas).
 # -----------------------------------------------------------------------------
+# Suites de tests embarquées par les bibliothèques et outils d'installation : inutiles
+# en production, et pip serait une porte d'entrée pour installer des paquets dans un
+# conteneur compromis. (Pas les dossiers `testing` : numpy importe numpy.testing.)
 FROM deps AS slim-venv
+RUN find /opt/venv -depth -type d -name tests -path '*/site-packages/*' -exec rm -rf {} + \
+ && pip uninstall -y pip setuptools wheel 2>/dev/null; \
+    rm -f /opt/venv/bin/pip*
 
-# Suites de tests embarquées par les bibliothèques (~100 Mo) et outils
-# d'installation : inutiles en production, et pip serait une porte d'entrée
-# pour installer des paquets dans un conteneur compromis.
-# (Pas les dossiers `testing` : numpy importe numpy.testing à l'exécution.)
-RUN find /opt/venv -depth -type d -name tests \
-      -path '*/site-packages/*' -exec rm -rf {} + \
+FROM deps-train AS slim-venv-train
+RUN find /opt/venv -depth -type d -name tests -path '*/site-packages/*' -exec rm -rf {} + \
  && pip uninstall -y pip setuptools wheel 2>/dev/null; \
     rm -f /opt/venv/bin/pip*
 
 # -----------------------------------------------------------------------------
-# Stage 3 — prod : image minimale, utilisateur non-root, sans outils de test.
+# Stage 4 — runtime : base commune minimale, utilisateur non-root.
 # -----------------------------------------------------------------------------
-FROM python:${PYTHON_VERSION}-slim-bookworm AS prod
+FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 
-LABEL org.opencontainers.image.title="livraison-express-lite" \
-      org.opencontainers.image.description="API de prédiction d'éligibilité à la livraison express" \
-      org.opencontainers.image.source="https://github.com/Aym3ric/TP-industrialisation-IA" \
+LABEL org.opencontainers.image.source="https://github.com/Aym3ric/TP-industrialisation-IA" \
       org.opencontainers.image.licenses="MIT"
 
 ENV PATH="/opt/venv/bin:$PATH" \
@@ -82,7 +96,11 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 # Rootless : un utilisateur système sans shell ni répertoire personnel.
 # On retire aussi le pip de l'image de base : rien ne doit s'installer à l'exécution.
-RUN groupadd --system --gid 10001 app \
+# Les mises à jour de sécurité Debian sont appliquées au build (CVE de l'image de base).
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
  && rm -rf /usr/local/bin/pip* /usr/local/lib/python*/site-packages/pip* \
  && mkdir -p /app/mlruns /var/lib/livraison/models \
@@ -93,11 +111,33 @@ RUN groupadd --system --gid 10001 app \
 
 WORKDIR /app
 
-# Uniquement ce qui sert à l'exécution : ni requirements.txt, ni tests, ni pytest,
-# ni .env, ni documentation. Les fichiers restent la propriété de root : l'utilisateur
-# `app` peut les lire, pas les modifier.
-COPY --from=slim-venv /opt/venv /opt/venv
+# Le code reste la propriété de root : l'utilisateur `app` peut le lire, pas le modifier.
 COPY src/ src/
+
+# -----------------------------------------------------------------------------
+# Stage 5 — train : job d'entraînement (Compose `train`, DAG Airflow). Pas de port.
+# -----------------------------------------------------------------------------
+FROM runtime AS train
+
+LABEL org.opencontainers.image.title="livraison-express-lite-train" \
+      org.opencontainers.image.description="Job d'entraînement du modèle d'éligibilité express"
+
+COPY --from=slim-venv-train /opt/venv /opt/venv
+
+USER app
+CMD ["python", "-m", "src.livraison_express_lite", "train"]
+
+# -----------------------------------------------------------------------------
+# Stage 6 — prod (cible par défaut) : l'API. Ni MLflow, ni pytest, ni pip.
+# -----------------------------------------------------------------------------
+FROM runtime AS prod
+
+LABEL org.opencontainers.image.title="livraison-express-lite" \
+      org.opencontainers.image.description="API de prédiction d'éligibilité à la livraison express"
+
+COPY --from=slim-venv /opt/venv /opt/venv
+# Modèle de référence entraîné et vérifié dans le stage `test` : l'image fonctionne
+# seule (`docker run`). En Compose, le volume `models` le remplace.
 COPY --from=test /app/models/ models/
 
 USER app

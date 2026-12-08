@@ -1,10 +1,10 @@
-# ADR-0003 — Cloud, on-premise ou local ? Et quels services cloud
+# ADR-0004 — Cloud, on-premise ou local ? Et quels services cloud
 
-**Status :** Proposé
+**Statut :** Accepté comme cible — phase actuelle sur une VM Azure France Central ([ADR-0008](0008-automatisation-deploiement.md), [budget](../budget.md))
 **Date :** 09/10/2026
 
 ## Contexte
-L'ADR-0002 retient un déploiement conteneurisé sur un service managé, et l'ADR-0001 une base NoSQL orientée document pour l'historique des commandes.
+L'ADR-0003 retient un déploiement conteneurisé sur un service managé, et l'ADR-0001 une base NoSQL orientée document pour l'historique des commandes.
 Il faut décider où héberger l'ensemble (API, base de données, suivi MLflow, secrets) en tenant compte du coût, de la disponibilité, de l'effort d'exploitation et de la localisation des données (clients européens, RGPD).
 
 ## Options considérées
@@ -28,14 +28,14 @@ Il faut décider où héberger l'ensemble (API, base de données, suivi MLflow, 
 
 | Besoin | Service Azure | Lien ADR |
 |---|---|---|
-| Exécution de l'API | **Azure Container Apps** | ADR-0002 |
-| Stockage des images Docker | **Azure Container Registry** | ADR-0002 |
+| Exécution de l'API | **Azure Container Apps** | ADR-0003 |
+| Stockage des images Docker | **Azure Container Registry** | ADR-0003 |
 | Historique des commandes / prédictions | **Azure Cosmos DB for MongoDB** (compatible API MongoDB) | ADR-0001 |
-| Suivi des expériences / futur Model Registry | **MLflow** sur Container Apps avec stockage **Azure Blob Storage** | ADR-0000 |
-| Secrets (chaînes de connexion, clés API) | **Azure Key Vault** | ADR-0005 |
-| Exposition et protection de l'API | **Azure API Management** | ADR-0005 |
-| Logs et métriques | **Azure Monitor / Application Insights** | ADR-0004 |
-| CI/CD | **GitHub Actions** (authentification OIDC vers Azure) | ADR-0004 |
+| Suivi des expériences / futur Model Registry | **MLflow** sur Container Apps avec stockage **Azure Blob Storage** | ADR-0002 |
+| Secrets (chaînes de connexion, clés API) | **Azure Key Vault** | ADR-0007 |
+| Exposition et protection de l'API | **Azure API Management** | ADR-0007 |
+| Logs et métriques | **Azure Monitor / Application Insights** | ADR-0005 |
+| CI/CD | **GitHub Actions** (authentification OIDC vers Azure) | ADR-0005 |
 
 ## Conséquence
 * Chaque environnement (`dev`, `test`, `prod`) dispose de son propre groupe de ressources ; `dev` peut rester en local.

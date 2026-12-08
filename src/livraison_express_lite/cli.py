@@ -50,6 +50,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Entraîner le modèle et écrire ses artefacts (MODEL_PATH).",
     )
 
+    subcommands.add_parser(
+        "count",
+        help="Afficher le nombre de commandes disponibles dans le dépôt (ORDER_REPOSITORY_URL).",
+    )
+
     predict = subcommands.add_parser(
         "predict",
         help="Prédire l'éligibilité d'une commande lue dans un fichier JSON.",
@@ -73,6 +78,8 @@ def main(argv: list[str] | None = None) -> int:
             return _serve(args)
         if args.command == "train":
             return _train()
+        if args.command == "count":
+            return _count()
         if args.command == "predict":
             return _predict(args.file)
     except KeyboardInterrupt:
@@ -103,6 +110,14 @@ def _train() -> int:
     logger.info("Début de l'entraînement du modèle")
     core.train_model()
     logger.info("Entraînement terminé avec succès en %.2f s", time.perf_counter() - started_at)
+    return 0
+
+
+def _count() -> int:
+    """Nombre de commandes du dépôt, seul sur stdout (exploitable par un script)."""
+    from .core.core import Core
+
+    print(Core().get_order_repository().count())
     return 0
 
 

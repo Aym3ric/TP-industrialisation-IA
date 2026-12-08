@@ -28,7 +28,9 @@ x-app: &app
   build:
     context: .
     target: prod
-  image: livraison-express-lite:latest
+  # Local : image construite (`up --build`). Serveur : image publiée par la CI
+  # (APP_IMAGE=ghcr.io/…, APP_TAG=sha-…), voir scripts/deploy.sh et ADR-0008.
+  image: ${APP_IMAGE:-livraison-express-lite}:${APP_TAG:-latest}
   environment: &app-env
     ENVIRONMENT: prod
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
@@ -55,16 +57,21 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD manquant (.env.prod)}
       MONGO_APP_USER: ${MONGO_APP_USER}
       MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
+      # Compte de supervision (optionnel, voir docker-compose.monitoring.yml)
+      MONGO_MONITOR_USER: ${MONGO_MONITOR_USER:-monitoring}
+      MONGO_MONITOR_PASSWORD: ${MONGO_MONITOR_PASSWORD:-}
+      # Durée de conservation des commandes (index TTL, docs/rgpd.md)
+      MONGO_RETENTION_DAYS: ${MONGO_RETENTION_DAYS:-1095}
     volumes:
       - mongo_data:/data/db
       - ./mongo/init-app-user.js:/docker-entrypoint-initdb.d/01-init-app-user.js:ro
     # Pas de `ports:` : MongoDB n'est joignable que depuis le réseau Compose.
+    # Rootless : l'utilisateur `mongodb` de l'image (UID 999), propriétaire de /data/db.
+    # L'entrypoint n'a alors ni chown ni changement d'utilisateur à faire : aucune
+    # capacité Linux n'est nécessaire, y compris au redémarrage sur un volume existant.
+    user: "999:999"
     cap_drop:
       - ALL
-    cap_add:                    # nécessaires à l'entrypoint pour passer à l'utilisateur mongodb
-      - CHOWN
-      - SETUID
-      - SETGID
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -81,6 +88,11 @@ services:
 
   train:
     <<: *app
+    # Image `train` (MLflow inclus) : l'image `prod` de l'API ne contient pas MLflow.
+    build:
+      context: .
+      target: train
+    image: ${TRAIN_IMAGE:-livraison-express-lite-train}:${APP_TAG:-latest}
     command: ["python", "-m", "src.livraison_express_lite", "train"]
     restart: "no"
     environment:

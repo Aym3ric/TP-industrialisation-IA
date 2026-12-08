@@ -1,0 +1,10 @@
+# Fins de ligne LF pour tout ce qui s'exécute dans un conteneur ou sur le serveur Linux,
+# même quand le dépôt est cloné sous Windows (core.autocrlf).
+*.sh        text eol=lf
+*.py        text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.js        text eol=lf
+Dockerfile  text eol=lf
+*.pdf       binary
+*.joblib    binary

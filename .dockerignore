@@ -46,3 +46,9 @@ erp/
 
 # Script d'initialisation MongoDB (monté par docker-compose.prod.yml)
 mongo/
+
+# Orchestrateur : image séparée (airflow/Dockerfile)
+airflow/
+
+# Supervision : configuration montée par docker-compose.monitoring.yml
+monitoring/
