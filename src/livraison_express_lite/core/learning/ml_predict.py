@@ -6,36 +6,30 @@ from .order_feature import orders_to_dataframe
 
 
 class MLPredict:
-    """
-    Effectue une prédiction pour une commande.
+    """Transforme une commande en décision d'éligibilité à la livraison express.
 
-    Parameters
-    ----------
-    model : Pipeline
-        Pipeline scikit-learn entraînée.
-    threshold : float
-        Seuil à partir duquel la commande est considérée comme éligible.
+    Args:
+        model_pipeline: pipeline scikit-learn entraînée (expose `predict_proba`).
+        threshold: seuil de probabilité au-delà duquel la commande est éligible.
+            `None` → `MODEL_THRESHOLD` de la configuration.
     """
-    def __init__(self, model_pipeline, threshold: float | None = None):
+
+    def __init__(self, model_pipeline, threshold: float | None = None) -> None:
         settings = Settings()
-        self.threshold = settings.model_threshold if threshold is None else threshold
-        self.model_version = settings.model_version
+        self.threshold: float = settings.model_threshold if threshold is None else threshold
+        self.model_version: str = settings.model_version
         self.model_pipeline = model_pipeline
 
     def predict(self, order: OrderEntity) -> PredictionEntity:
+        """Prédit l'éligibilité d'une commande.
+
+        Args:
+            order: commande à évaluer.
+
+        Returns:
+            La probabilité (arrondie à 4 décimales), la décision oui/non, la version
+            du modèle et l'horodatage UTC de la prédiction.
         """
-    Effectue une prédiction pour une commande.
-
-    Parameters
-    ----------
-        order : OrderEntity
-        Commande à prédire.
-
-    Returns
-    -------
-    dict
-        Résultat de la prédiction.
-    """
         input_df = orders_to_dataframe([order])
 
         probability = float(self.model_pipeline.predict_proba(input_df)[0, 1])

@@ -26,7 +26,7 @@ Merci de votre intérêt pour le projet ! Ce guide explique comment fonctionne l
 ```mermaid
 flowchart LR
     subgraph Entraînement - job CLI
-        G[Données synthétiques] --> P[Pipeline scikit-learn]
+        G[MongoDB analytique<br/>ou données générées] --> P[Pipeline scikit-learn]
         P --> M[MLflow : métriques]
         P --> J[Artefact .joblib]
     end
@@ -37,10 +37,12 @@ flowchart LR
     end
 ```
 
-1. **Entraînement** (`train`) : des commandes synthétiques et reproductibles (graine `42`) sont générées, transformées (imputation, standardisation, one-hot), puis une régression logistique est entraînée. Les métriques partent dans MLflow et le modèle est écrit dans `MODEL_PATH`.
+1. **Entraînement** (`train`) : les commandes sont lues dans la base analytique MongoDB alimentée par l'ETL (`ORDER_REPOSITORY_URL=mongodb://…`, [ADR-0006](docs/adr/0006-source-de-donnees-des-commandes.md)) ou, en local et dans les tests, générées de façon reproductible (`memory://`, graine `42`). Elles sont transformées (imputation, standardisation, one-hot), puis une régression logistique est entraînée. Les métriques partent dans MLflow et le modèle est écrit dans `MODEL_PATH`.
 2. **Service** (`serve` ou `predict`) : le modèle est chargé **une seule fois**. Pour chaque commande, il calcule une probabilité, comparée au seuil `MODEL_THRESHOLD` pour produire la décision.
 
-L'API ne réentraîne jamais le modèle : l'entraînement est un job contrôlé, pas un endpoint public.
+L'API ne réentraîne jamais le modèle : l'entraînement est un job contrôlé, pas un endpoint public. En production, c'est Airflow qui le relance quand assez de nouvelles commandes sont arrivées ([ADR-0009](docs/adr/0009-orchestration-batch-airflow.md)).
+
+Vue d'ensemble des composants (API, MongoDB, Airflow, monitoring, CI/CD) : [docs/architecture.md](docs/architecture.md).
 
 ### Les couches du code
 
@@ -137,16 +139,24 @@ git clone https://github.com/Aym3ric/TP-industrialisation-IA.git
 cd TP-industrialisation-IA
 python -m venv .venv
 source .venv/bin/activate        # Windows : .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-pip install pytest ruff
+pip install -r requirements-dev.txt   # API + entraînement (MLflow) + pytest, ruff
 cp .env.example .env
 ```
 
 Vérifiez que tout fonctionne :
 
 ```bash
+ruff check . && pytest
 python -m src.livraison_express_lite train
 python -m src.livraison_express_lite predict --file order.json
+```
+
+Avant d'ouvrir une PR qui touche aux données, au Dockerfile ou à Compose, rejouez aussi la chaîne complète comme la CI :
+
+```bash
+docker compose -f docker-compose.test.yml build
+docker compose -f docker-compose.test.yml run --rm smoke-test
+docker compose -f docker-compose.test.yml down -v
 ```
 
 ---
@@ -237,22 +247,29 @@ docs: documenter MODEL_THRESHOLD dans le README
 
 ## 7. Convention de pull requests
 
-### Workflow
+### Workflow (GitFlow)
 
-1. Partez de `main` à jour et créez une branche :
+| Branche | Créée depuis | PR vers | Usage |
+|---|---|---|---|
+| `feature/<numéro-issue>-<description>` | `develop` | `develop` | fonctionnalité, refactorisation, documentation |
+| `fix/<numéro-issue>-<description>` | `develop` | `develop` | correctif non urgent |
+| `release/x.y.z` | `develop` | `main` (puis `main` → `develop`) | stabilisation ; publie les images `x.y.z-rc.N` |
+| `hotfix/x.y.z` | `main` | `main` et `develop` | correctif urgent de production |
+
+1. Partez de `develop` à jour et créez une branche :
 
    ```bash
-   git switch main
+   git switch develop
    git pull
-   git switch -c <type>/<numéro-issue>-<description-courte>
+   git switch -c feature/<numéro-issue>-<description-courte>
    ```
 
-   Exemples : `feat/12-sqlite-order-repository`, `fix/27-predict-missing-model`.
+   Exemples : `feature/12-sqlite-order-repository`, `fix/27-predict-missing-model`.
 
 2. Faites des commits petits et cohérents (voir [section 6](#6-convention-de-commits)).
-3. Poussez la branche et ouvrez une PR vers `main`.
+3. Poussez la branche et ouvrez une PR vers `develop`. Le modèle de PR se remplit automatiquement.
 
-On ne pousse **jamais** directement sur `main`.
+On ne pousse **jamais** directement sur `main` ni sur `develop`. Ce qui se passe ensuite (CI, release, mise en production) est décrit dans [docs/ci-cd.md](docs/ci-cd.md).
 
 ### Contenu d'une PR
 
@@ -284,7 +301,8 @@ Commandes ou requêtes pour vérifier le comportement.
 - au moins **une approbation** d'un responsable est nécessaire ;
 - toutes les discussions doivent être résolues avant la fusion ;
 - l'auteur de la PR traite les remarques par de nouveaux commits (pas de `force push` pendant la revue) ;
-- la fusion se fait en **squash and merge** : un commit propre par PR sur `main` ;
+- la CI doit être verte : lint, tests, contrôle ETL + smoke test, scan de l'image ;
+- la fusion se fait par **merge commit** (`--no-ff`) : l'historique garde la trace de chaque branche, et une release ou un hotfix se reporte sur `develop` sans conflit ;
 - la branche est supprimée après la fusion.
 
 ---
@@ -296,6 +314,8 @@ Commandes ou requêtes pour vérifier le comportement.
 - **La cible n'est jamais une feature**, et `order_id` non plus.
 - **Ne commitez pas d'artefacts** (`*.joblib`, `artifacts/`) : ils se régénèrent avec `train`.
 - **Pas d'endpoint d'entraînement** : l'entraînement reste un job CLI.
-- **Dépendances** : tout ajout est justifié dans la PR et répercuté dans `requirements.txt` avec une version figée.
+- **Dépendances** : tout ajout est justifié dans la PR, avec une version figée, dans le bon fichier. `requirements.txt` contient ce dont l'**API** a besoin (image `prod`). `requirements-train.txt` contient ce qui ne sert qu'à l'**entraînement** (MLflow…, image `train`). `requirements-dev.txt` contient les outils de test. L'API ne doit jamais importer MLflow.
+- **Décision d'architecture** : un nouveau composant, un changement de stockage ou de mode de déploiement s'accompagne d'un ADR dans `docs/adr/` ([modèle et index](docs/adr/README.md)).
+- **Données personnelles** : toute nouvelle donnée collectée ou exposée (API, flux, logs, métriques) est évaluée au regard de [docs/rgpd.md](docs/rgpd.md).
 
 Merci pour votre contribution !

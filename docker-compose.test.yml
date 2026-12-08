@@ -1,0 +1,185 @@
+# Environnement de TEST : application + MongoDB, éphémère et reproductible.
+#
+#   docker compose -f docker-compose.test.yml build
+#   docker compose -f docker-compose.test.yml run --rm smoke-test   # code retour 0 = OK
+#   docker compose -f docker-compose.test.yml down -v                # tout effacer
+#
+# Différences avec la prod (docker-compose.prod.yml) :
+# - MongoDB en mémoire (tmpfs) : rien ne survit à `down`, chaque run repart de zéro ;
+# - données figées (`seed`) au lieu du flux ERP : mêmes commandes à chaque exécution ;
+# - pas d'authentification MongoDB, base non publiée sur l'hôte ;
+# - un contrôle ETL (etl-check) puis un test de fumée vérifient la chaîne complète :
+#   données → validation → entraînement → API → prédiction ;
+# - API sur le port 8001 et projet Compose séparé : coexiste avec la prod sur une machine.
+
+name: livraison-express-test
+
+x-app: &app
+  build:
+    context: .
+    target: prod
+  image: livraison-express-lite:latest
+  environment: &app-env
+    ENVIRONMENT: test
+    LOG_LEVEL: DEBUG
+    MODEL_THRESHOLD: "0.5"
+    MODEL_VERSION: test
+    ORDER_REPOSITORY_URL: mongodb://mongodb:27017/livraison_express
+    MODEL_PATH: /var/lib/livraison/models/express_delivery_model.joblib
+  user: "10001:10001"
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  mongodb:
+    image: mongo:8
+    tmpfs:
+      - /data/db                # base jetable
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' localhost:27017/test | grep 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Jeu de données déterministe, au format de l'ERP (erp/erp_simulator/seed.py).
+  seed:
+    build:
+      context: ./erp
+    command: ["python", "seed.py"]
+    environment:
+      MONGO_URI: mongodb://mongodb:27017
+      SEED_ORDERS: ${SEED_ORDERS:-1000}
+      SEED_TODAY: "2026-01-01"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  # Test de la pipeline de données (ETL) : le jeu ERP chargé dans MongoDB est lu
+  # par l'application, chaque document passe la validation du contrat de données et
+  # porte une étiquette binaire, et les deux classes sont présentes. Échoue (code 1)
+  # au moindre écart, ce qui arrête la CI avant l'entraînement.
+  etl-check:
+    <<: *app
+    command:
+      - python
+      - -c
+      - |
+        import os
+        from src.livraison_express_lite.core.core import Core
+
+        repository = Core.build_order_repository(os.environ["ORDER_REPOSITORY_URL"])
+        expected = int(os.environ["SEED_ORDERS"])
+        total = repository.count()
+        orders, labels = repository.get_training_data()
+        print(f"documents={total} valides={len(orders)} express={sum(labels)}")
+        assert total == expected, f"{total} documents chargés, {expected} attendus"
+        assert len(orders) == total, f"{total - len(orders)} document(s) rejeté(s) par la validation"
+        assert set(labels) == {0, 1}, f"étiquettes inattendues : {set(labels)}"
+        assert all(o.order_id for o in orders), "commande sans order_id"
+        print("ETL CHECK OK")
+    environment:
+      <<: *app-env
+      SEED_ORDERS: ${SEED_ORDERS:-1000}
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+  train:
+    <<: *app
+    # Image `train` (MLflow inclus) : l'image `prod` de l'API ne contient pas MLflow.
+    build:
+      context: .
+      target: train
+    image: livraison-express-lite-train:latest
+    command: ["python", "-m", "src.livraison_express_lite", "train"]
+    environment:
+      <<: *app-env
+      MLFLOW_TRACKING_URI: sqlite:////tmp/mlflow.db
+      GIT_PYTHON_REFRESH: quiet
+    tmpfs:
+      - /tmp
+      - /app/mlruns:uid=10001,gid=10001   # suivi MLflow jetable en test
+    volumes:
+      - models:/var/lib/livraison/models
+    depends_on:
+      etl-check:
+        condition: service_completed_successfully
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${API_PORT:-8001}:8000"
+    volumes:
+      - models:/var/lib/livraison/models:ro
+    depends_on:
+      train:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=4).status == 200 else 1)"
+      interval: 5s
+      timeout: 5s
+      start_period: 10s
+      retries: 10
+
+  # Test de fumée : une commande ERP facile doit être éligible, une difficile non.
+  smoke-test:
+    <<: *app
+    command:
+      - python
+      - -c
+      - |
+        import json, threading, time, urllib.request
+
+        def predict(**order):
+            request = urllib.request.Request(
+                "http://api:8000/predict",
+                data=json.dumps(order).encode(),
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(request, timeout=10) as response:
+                return json.load(response)
+
+        # Temps réel : un logisticien écoute le flux avant l'arrivée de la commande express.
+        stream_events = []
+        def listen():
+            with urllib.request.urlopen("http://api:8000/stream/express?limit=1", timeout=30) as r:
+                for line in r:
+                    if line.startswith(b"data: "):
+                        stream_events.append(json.loads(line[6:]))
+        listener = threading.Thread(target=listen)
+        listener.start()
+        time.sleep(1)
+
+        base = dict(hour=10, day_of_week=2, weekend=0, order_value_eur=80, preparation_time_min=12,
+                    customer_type="business")
+        facile = predict(order_id="SMOKE-1", distance_km=3, weight_kg=2, stock_available=1,
+                         carrier_capacity=45, weather="clear", delivery_zone="centre", **base)
+        difficile = predict(order_id="SMOKE-2", distance_km=39, weight_kg=24, stock_available=0,
+                            carrier_capacity=6, weather="snow", delivery_zone="rural", **base)
+        print("facile :", facile)
+        print("difficile :", difficile)
+        assert facile["express_eligible"] is True, facile
+        assert difficile["express_eligible"] is False, difficile
+        assert 0 <= difficile["probability"] < facile["probability"] <= 1
+        listener.join(timeout=30)
+        print("flux temps réel :", stream_events)
+        assert [e["order_id"] for e in stream_events] == ["SMOKE-1"], stream_events
+        with urllib.request.urlopen("http://api:8000/metrics", timeout=10) as r:
+            metrics = r.read().decode()
+        assert 'predictions_total{decision="oui"}' in metrics and "model_loaded 1.0" in metrics
+        print("SMOKE TEST OK")
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  models:

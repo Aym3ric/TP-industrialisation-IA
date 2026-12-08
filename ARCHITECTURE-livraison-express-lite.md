@@ -4,6 +4,8 @@
 >
 > Comprendre comment ce projet transforme un prototype de Machine Learning en petite application exploitable : organisation du code, circulation des données, entraînement, chargement du modèle, API HTTP, configuration, tests et principes de conception.
 
+> **Périmètre de ce document : l'architecture du code Python.** Les composants du système (MongoDB, Airflow, Prometheus/Grafana, flux temps réel, CI/CD, déploiement) et leurs échanges sont décrits dans [docs/architecture.md](docs/architecture.md) ; les décisions, dans [docs/adr/](docs/adr/README.md).
+
 ---
 
 ## 1. Résumé en une minute
@@ -12,8 +14,10 @@
 
 | Usage | Entrée | Résultat | Point d'entrée |
 |---|---|---|---|
-| Entraînement | commandes synthétiques + labels | pipeline, métriques et artefacts | `python -m livraison_express train` |
+| Entraînement | commandes MongoDB (ETL) ou générées + labels | pipeline, métriques et artefacts | `python -m src.livraison_express_lite train` |
 | Prédiction | une commande JSON | probabilité, décision oui/non, version et horodatage | API `POST /predict` ou CLI |
+| Temps réel | nouvelles commandes MongoDB | événements express (SSE) | API `GET /stream/express`, page `/logisticien` |
+| Supervision | requêtes, prédictions, model card | métriques Prometheus | API `GET /metrics`, `GET /model` |
 
 Le principe essentiel est la séparation entre **entraîner** et **servir** : l'API ne réentraîne pas le modèle lorsqu'elle démarre ; elle charge un modèle produit par un job d'entraînement.
 
@@ -49,28 +53,33 @@ Ce document décrit  `src/livraison_express_lite/`.
 src/livraison_express_lite/
 ├── __init__.py
 ├── __main__.py                  # point d'entrée python -m
-├── cli.py                       # serve, train, predict
+├── cli.py                       # serve, train, count, predict
 ├── config.py                    # configuration par environnement
 ├── domain/
 │   ├── entities.py              # commande, prédiction, model card
 │   └── exceptions.py
 ├── core/
-│   ├── core.py                  # racine de composition
+│   ├── core.py                  # racine de composition (fabriques par configuration)
+│   ├── express_stream.py        # temps réel : watcher + diffusion des commandes express
 │   └── learning/
 │       ├── ml_pipeline.py       # prétraitement + classifieur
 │       ├── ml_predict.py        # prédiction
-│       ├── ml_trainer.py        # entraînement et métriques
+│       ├── ml_trainer.py        # entraînement et métriques (MLflow, image train)
 │       ├── order_feature.py     # contrat des features
 │       └── train_test_splitter.py
 ├── infrastructure/
 │   ├── order_repository.py      # interface de stockage des commandes
-│   ├── model_repository.py      # interface de stockage du modèle
-│   └── implementation/dev/
-│       ├── order_generator.py
-│       ├── in_memory_order_repository.py
-│       └── in_memory_model_repository.py
+│   ├── order_feed.py            # interface du flux des nouvelles commandes
+│   ├── model_repository.py      # interface de stockage du modèle (+ model card)
+│   └── implementation/
+│       ├── dev/                 # en mémoire : générateur, dépôt, flux
+│       ├── file/                # FileModelRepository (.joblib + model_card.json)
+│       └── mongo/               # MongoOrderRepository, MongoOrderFeed
 └── api/
-    └── app.py                   # FastAPI et endpoints
+    ├── app.py                   # FastAPI et endpoints
+    ├── monitoring.py            # métriques Prometheus
+    ├── streaming.py             # Server-Sent Events
+    └── static/logisticien.html  # interface du logisticien
 ```
 
 | Couche | Question | Exemples |
@@ -306,8 +315,9 @@ Les classes `OrderRepository` et `ModelRepository` décrivent les opérations n�
 
 | Abstraction | Implémentation lite | Limite |
 |---|---|---|
-| `OrderRepository` | dictionnaire en mémoire | données perdues au redémarrage et non partagées |
-| `ModelRepository` | fichier local via Joblib | pas de registre complet ni de rollback |
+| `OrderRepository` | en mémoire (dev, tests) ; **MongoDB** (test, prod) | MongoDB : lecture seule de fait (base alimentée par l'ETL) |
+| `OrderFeed` | en mémoire ; **MongoDB** (lecture incrémentale par `_id`) | une seule instance d'API (ADR-0011) |
+| `ModelRepository` | fichier / volume Docker via Joblib + `model_card.json` | pas encore de registre multi-versions (ADR-0002) |
 
 ```mermaid
 flowchart TB
@@ -322,7 +332,7 @@ flowchart TB
     MR -. implémente .-> FM
 ```
 
-L'objectif est de pouvoir remplacer le dictionnaire par PostgreSQL ou SQLite sans réécrire `MLPredict`. La version lite garde toutefois le choix des classes concrètes dans `Core`.
+Le choix des classes concrètes est fait dans `Core` par des **fabriques** pilotées par la configuration (`build_order_repository`, `build_order_feed`, `build_model_repository`) : passer de dev à prod ne demande que des variables d'environnement.
 
 ---
 
@@ -355,7 +365,11 @@ Le chargement au démarrage évite de relire le fichier à chaque requête. Le c
 |---|---:|---|---|
 | `/health` | GET | processus vivant | normalement 200 |
 | `/health/ready` | GET | modèle disponible | 503 si absent |
-| `/predict` | POST | prédire une commande | 503 si modèle absent |
+| `/predict` | POST | prédire une commande | 503 si modèle absent, 422 si invalide |
+| `/model` | GET | model card du modèle en service | 503 si absente |
+| `/metrics` | GET | métriques Prometheus | — |
+| `/stream/express` | GET | flux SSE des commandes express | — |
+| `/logisticien` | GET | page web du logisticien | — |
 
 Exemple de requête :
 
@@ -508,24 +522,23 @@ Les colonnes sont définies une fois dans `order_feature.py`. La conversion comm
 
 ## 18. Limites et trajectoire de production
 
-La version lite est pédagogique. Ses limites sont :
+État d'avancement de la trajectoire initiale :
 
-1. les commandes en mémoire sont perdues au redémarrage ;
-2. le singleton complique configuration et tests parallèles ;
-3. le modèle est local, sans rollback ;
-4. le contrat HTTP est minimal ;
-5. authentification, autorisation et rate limiting ne sont pas traités ;
-6. supervision et dérive des données restent à construire ;
-7. la version du modèle est une métadonnée, pas encore une vraie résolution de versions.
+| Étape | État |
+|---|---|
+| Repository persistant | ✅ MongoDB (ADR-0006) |
+| Monitoring et alertes | ✅ Prometheus + Grafana, dérive des décisions (ADR-0010) |
+| Déploiement reproductible | ✅ images versionnées, déploiement automatisé avec rollback (ADR-0008) |
+| Réentraînement orchestré | ✅ Airflow (ADR-0009) |
+| Model registry (plusieurs versions, promotion) | ⏳ MLflow trace les runs ; la promotion reste à faire |
+| Historique des prédictions | ⏳ non stocké (la base analytique est en lecture) |
 
-```mermaid
-flowchart LR
-    A[Version lite] --> B[Repository persistant]
-    B --> C[Model registry]
-    C --> D[Historique des prédictions]
-    D --> E[Monitoring et alertes]
-    E --> F[Déploiement reproductible]
-```
+Limites restantes :
+
+1. le singleton `Core` complique la configuration et les tests parallèles ;
+2. authentification, autorisation et rate limiting ne sont pas traités (ADR-0007) ;
+3. le flux temps réel suppose une seule instance d'API (ADR-0011) ;
+4. la dérive est mesurée sur les sorties du modèle, pas encore sur la performance réelle.
 
 Chaque étape doit être motivée par un besoin, testée par un contrat et documentée par une décision d'architecture.
 
@@ -549,7 +562,7 @@ Chaque étape doit être motivée par un besoin, testée par un contrat et docum
 
 ```text
 configuration
-  → données synthétiques
+  → commandes MongoDB (ou générées)
   → OrderEntity
   → features pandas
   → prétraitement

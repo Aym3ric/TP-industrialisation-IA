@@ -1,0 +1,20 @@
+# Mises à jour de sécurité automatiques : une PR par semaine et par écosystème, vers
+# develop (GitFlow). Chaque PR passe la CI complète avant toute fusion.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }

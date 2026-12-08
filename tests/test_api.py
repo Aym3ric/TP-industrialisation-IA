@@ -48,3 +48,21 @@ def test_payload_invalide_renvoie_422(app):
     response = TestClient(app).post("/predict", json={"hour": "pas un entier"})
 
     assert response.status_code == 422
+
+
+def test_metrics_comptent_les_predictions_et_les_requetes(app, order):
+    app.state.predict_service = MLPredict(FakeModel(0.9), threshold=0.5)
+    client = TestClient(app)
+    client.post("/predict", json=asdict(order))
+
+    body = client.get("/metrics").text
+
+    assert 'predictions_total{decision="oui"} 1.0' in body
+    assert 'http_requests_total{method="POST",route="/predict",status="200"} 1.0' in body
+    assert "prediction_probability_bucket" in body
+
+
+def test_model_card_absente_renvoie_503(app):
+    app.state.model_card = None
+
+    assert TestClient(app).get("/model").status_code == 503
