@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 
 import joblib
@@ -41,6 +43,10 @@ class FileModelRepository(ModelRepository):
         self._model: object | None = None
         self._model_card: ModelEntity | None = None
 
+    @property
+    def _card_path(self) -> Path:
+        return self._model_path.parent / "model_card.json"
+
     def save(self, model: object, model_card: ModelEntity) -> None:
         """Enregistre les artifacts du modèle dans le système de fichiers local."""
         self._model_path.parent.mkdir(parents=True, exist_ok=True)
@@ -50,6 +56,10 @@ class FileModelRepository(ModelRepository):
         )
         (self._model_path.parent / "features.json").write_text(
             json.dumps(model_card.features, indent=2)
+        )
+        # Carte complète : lue par l'API pour le monitoring (âge, version, métriques).
+        self._card_path.write_text(
+            json.dumps(asdict(model_card), indent=2, default=_json_default), encoding="utf-8"
         )
         self._model = model
         self._model_card = model_card
@@ -69,3 +79,26 @@ class FileModelRepository(ModelRepository):
         self._model = model
         logger.info("Modèle chargé depuis %s", self._model_path)
         return model
+
+    def load_model_card(self) -> ModelEntity | None:
+        """Relit `model_card.json` ; `None` si le modèle a été produit sans carte."""
+        if self._model_card is not None:
+            return self._model_card
+        if not self._card_path.exists():
+            return None
+        try:
+            data = json.loads(self._card_path.read_text(encoding="utf-8"))
+            if data.get("trained_at"):
+                data["trained_at"] = datetime.fromisoformat(data["trained_at"])
+            self._model_card = ModelEntity(**data)
+        except (ValueError, TypeError):
+            logger.warning("model_card.json illisible (%s) : ignorée", self._card_path)
+            return None
+        return self._model_card
+
+
+def _json_default(value: object) -> str:
+    """Sérialise les dates de la model card au format ISO 8601."""
+    if isinstance(value, datetime):
+        return value.isoformat()
+    raise TypeError(f"Type non sérialisable : {type(value).__name__}")

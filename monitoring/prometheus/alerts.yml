@@ -1,0 +1,78 @@
+# Règles d'alerte : visibles dans Prometheus (Alerts) et Grafana. En production, un
+# Alertmanager (ou Azure Monitor, ADR-0004) les route vers l'astreinte (e-mail, Teams).
+
+groups:
+  - name: service
+    rules:
+      - alert: ApiIndisponible
+        expr: up{job="api"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "L'API de prédiction ne répond plus au scraping depuis 1 min."
+
+      - alert: ModeleNonCharge
+        expr: model_loaded == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "L'API tourne sans modèle : toutes les prédictions renvoient 503."
+
+      - alert: LatencePredictionElevee
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{route="/predict"}[5m]))
+          ) > 0.5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 de /predict au-dessus de 500 ms depuis 5 min."
+
+      - alert: TauxErreursServeur
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(http_requests_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Plus de 5 % de réponses 5xx sur 5 min."
+
+  - name: donnees
+    rules:
+      - alert: MongoDBIndisponible
+        expr: mongodb_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "MongoDB injoignable : plus de réentraînement ni de flux temps réel."
+
+  - name: modele
+    rules:
+      - alert: ModeleTropAncien
+        expr: time() - model_trained_timestamp_seconds > 7 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "Modèle entraîné il y a plus de 7 jours : vérifier le DAG Airflow."
+
+      - alert: QualiteModeleInsuffisante
+        expr: model_validation_metric{metric="roc_auc"} < 0.75
+        labels: { severity: warning }
+        annotations:
+          summary: "ROC AUC de validation < 0,75 pour le modèle en service."
+
+      # Dérive : la part de commandes jugées express sur la dernière heure s'écarte de
+      # plus de 15 points de la part observée sur 24 h. Signal précoce d'un changement
+      # des données d'entrée, sans attendre les vraies étiquettes.
+      - alert: DeriveDecisionsExpress
+        expr: |
+          abs(
+            sum(rate(predictions_total{decision="oui"}[1h])) / clamp_min(sum(rate(predictions_total[1h])), 1e-9)
+            -
+            sum(rate(predictions_total{decision="oui"}[24h])) / clamp_min(sum(rate(predictions_total[24h])), 1e-9)
+          ) > 0.15
+          and sum(increase(predictions_total[1h])) > 50
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "La part de décisions express dérive de plus de 15 points (1 h vs 24 h)."

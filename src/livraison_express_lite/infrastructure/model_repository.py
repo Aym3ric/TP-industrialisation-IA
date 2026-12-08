@@ -52,3 +52,11 @@ class ModelRepository(ABC):
 
         """
         raise NotImplementedError # L'implémentation se fait dans le dossier infrastructure/
+
+    def load_model_card(self) -> ModelEntity | None:
+        """Retourne la model card du modèle stocké (version, date, métriques).
+
+        Sert au monitoring (`/metrics`, `GET /model`). Implémentation par défaut :
+        aucune carte disponible, ce qui n'empêche pas de servir des prédictions.
+        """
+        return None
