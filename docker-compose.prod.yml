@@ -60,6 +60,8 @@ services:
       # Compte de supervision (optionnel, voir docker-compose.monitoring.yml)
       MONGO_MONITOR_USER: ${MONGO_MONITOR_USER:-monitoring}
       MONGO_MONITOR_PASSWORD: ${MONGO_MONITOR_PASSWORD:-}
+      # Durée de conservation des commandes (index TTL, docs/rgpd.md)
+      MONGO_RETENTION_DAYS: ${MONGO_RETENTION_DAYS:-1095}
     volumes:
       - mongo_data:/data/db
       - ./mongo/init-app-user.js:/docker-entrypoint-initdb.d/01-init-app-user.js:ro

@@ -1,12 +1,12 @@
-# ADR-0004 — Quelle stratégie de déploiement
+# ADR-0005 — Quelle stratégie de déploiement
 
-**Status :** Proposé
+**Statut :** Accepté comme cible (Container Apps) — remplacé pour la phase actuelle par [ADR-0008](0008-automatisation-deploiement.md) (rolling update + rollback automatique)
 **Date :** 09/10/2026
 
 ## Contexte
 Deux types de changements partent en production : des évolutions du **code** de l'API et de nouvelles **versions du modèle** (réentraînement). Une nouvelle version du modèle peut être techniquement correcte mais dégrader la qualité des décisions `express_eligible`, ce qui a un impact direct sur les promesses de livraison.
 Nous voulons pouvoir déployer sans interruption de service, limiter l'exposition en cas de régression, et revenir en arrière rapidement.
-Azure Container Apps (ADR-0003) gère nativement des **révisions** et la répartition du trafic entre elles.
+Azure Container Apps (ADR-0004) gère nativement des **révisions** et la répartition du trafic entre elles.
 
 ## Options considérées
 

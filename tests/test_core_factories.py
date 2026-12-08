@@ -32,3 +32,15 @@ def test_schema_de_modele_inconnu_est_refuse():
 
 def test_depot_fichier_sans_artefact_renvoie_none(tmp_path):
     assert FileModelRepository(tmp_path / "absent.joblib").load() is None
+
+
+def test_cle_vide_dans_le_fichier_env_prend_la_valeur_par_defaut(tmp_path, monkeypatch):
+    from src.livraison_express_lite.config import Settings
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("MODEL_THRESHOLD=\nSTREAM_POLL_SECONDS=\n", encoding="utf-8")
+
+    settings = Settings()
+
+    assert settings.model_threshold == 0.5
+    assert settings.stream_poll_seconds == 2.0

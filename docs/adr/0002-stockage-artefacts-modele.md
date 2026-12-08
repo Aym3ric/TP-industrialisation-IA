@@ -1,6 +1,6 @@
-# ADR-0000 — Où stocker les artéfacts du modèle de Machine Learning
+# ADR-0002 — Où stocker les artéfacts du modèle de Machine Learning
 
-**Status :** Proposé
+**Statut :** Accepté — mis en œuvre : volume Docker `models` partagé entre `train` (écriture) et `api` (lecture seule), avec `metrics.json`, `features.json` et `model_card.json`
 **Date :** 06/10/2026
 
 ## Contexte
