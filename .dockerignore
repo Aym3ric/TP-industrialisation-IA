@@ -49,3 +49,6 @@ mongo/
 
 # Orchestrateur : image séparée (airflow/Dockerfile)
 airflow/
+
+# Supervision : configuration montée par docker-compose.monitoring.yml
+monitoring/
