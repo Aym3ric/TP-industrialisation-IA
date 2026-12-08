@@ -1,4 +1,4 @@
-"""`ModelRepository` de développement : le `.joblib` du notebook, chargé une fois.
+"""`ModelRepository` sur système de fichiers : un `.joblib` et sa model card, chargés une fois.
 
 Implémentation de l'abstraction `ModelRepository`.
 
@@ -29,9 +29,14 @@ logger = logging.getLogger(__name__)
 
 
 class FileModelRepository(ModelRepository):
-    """Enregistre les artifacts du modèle dans le système de fichiers local."""
+    """Enregistre et recharge les artefacts du modèle sur le système de fichiers.
 
-    def __init__(self, model_path: str):
+    Args:
+        model_path: chemin du fichier `.joblib`. `metrics.json` et `features.json`
+            sont écrits dans le même dossier.
+    """
+
+    def __init__(self, model_path: str | Path):
         self._model_path = Path(model_path)
         self._model: object | None = None
         self._model_card: ModelEntity | None = None
@@ -50,7 +55,14 @@ class FileModelRepository(ModelRepository):
         self._model_card = model_card
 
     def load(self, version: str = "") -> object | None:
-        """Charge le modèle."""
+        """Charge le modèle depuis `model_path`.
+
+        Args:
+            version: ignorée, un seul modèle est stocké par chemin (ADR-0002).
+
+        Returns:
+            La pipeline scikit-learn, ou `None` si l'artefact n'existe pas encore.
+        """
         if not self._model_path.exists():
             return None
         model = joblib.load(self._model_path)
