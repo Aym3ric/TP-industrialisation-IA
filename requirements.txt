@@ -1,6 +1,6 @@
-# Dépendances d'EXÉCUTION de l'API (image `prod`) : le strict nécessaire pour charger le
-# modèle et servir des prédictions. MLflow n'en fait pas partie : il ne sert qu'à
-# l'entraînement (requirements-train.txt, image `train`).
+# DÃ©pendances d'EXÃ‰CUTION de l'API (image `prod`) : le strict nÃ©cessaire pour charger le
+# modÃ¨le et servir des prÃ©dictions. MLflow n'en fait pas partie : il ne sert qu'Ã 
+# l'entraÃ®nement (requirements-train.txt, image `train`).
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1

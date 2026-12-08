@@ -1,4 +1,4 @@
-# Dépendances du JOB d'entraînement (image `train`) : l'API + MLflow et ses dépendances.
+# DÃ©pendances du JOB d'entraÃ®nement (image `train`) : l'API + MLflow et ses dÃ©pendances.
 -r requirements.txt
 
 aiohappyeyeballs==2.7.1
