@@ -253,7 +253,7 @@ docs: documenter MODEL_THRESHOLD dans le README
 |---|---|---|---|
 | `feature/<numéro-issue>-<description>` | `develop` | `develop` | fonctionnalité, refactorisation, documentation |
 | `fix/<numéro-issue>-<description>` | `develop` | `develop` | correctif non urgent |
-| `release/x.y.z` | `develop` | `main` (puis `main` → `develop`) | stabilisation ; publie les images `x.y.z-rc.N` |
+| `release` | `develop` (merge) | `main` (puis `main` → `develop`) | stabilisation de la version de `pyproject.toml` ; publie les images `x.y.z-rc.N` |
 | `hotfix/x.y.z` | `main` | `main` et `develop` | correctif urgent de production |
 
 1. Partez de `develop` à jour et créez une branche :

@@ -6,7 +6,7 @@
 
 - [ ] feature (`feature/*` → `develop`)
 - [ ] correctif (`hotfix/*` → `main` + `develop`)
-- [ ] release (`release/*` → `main`)
+- [ ] release (`release` → `main`)
 - [ ] documentation / ADR
 
 ## Vérifications
