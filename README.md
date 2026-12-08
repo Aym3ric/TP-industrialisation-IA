@@ -159,6 +159,29 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml --profile erp-sim
 
 Les deux environnements ont des noms de projet Compose distincts (`livraison-express-test`, `livraison-express-prod`) : leurs conteneurs, réseaux et volumes ne se mélangent pas.
 
+### Orchestration du réentraînement (Airflow)
+
+L'entraînement est un processus d'exécution, pas de construction : ce n'est pas la CI/CD qui réentraîne, c'est un orchestrateur. On réentraîne dès qu'il y a **suffisamment de nouvelles données**. [docker-compose.airflow.yml](docker-compose.airflow.yml) se superpose à la prod :
+
+```bash
+docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.airflow.yml \
+  --profile erp-simulation up --build -d
+# Interface Airflow : http://127.0.0.1:8080 (AIRFLOW_ADMIN_USER / AIRFLOW_ADMIN_PASSWORD)
+```
+
+Le DAG [retrain_express_model](airflow/dags/retrain_express_model.py) tourne selon `RETRAIN_SCHEDULE` (par défaut toutes les heures) :
+
+```text
+check_new_orders ──► train ──► remember_order_count ──► reload_api
+```
+
+1. **check_new_orders** compte les commandes dans MongoDB. S'il y en a moins de `MIN_NEW_ORDERS` (500 par défaut) de nouvelles depuis le dernier entraînement, le run s'arrête là. Le premier run se contente de mémoriser le volume actuel, puisque `docker compose up` vient d'entraîner le modèle.
+2. **train** relance le service `train` de Compose : Airflow ne redéfinit pas le job, qui garde son image, ses volumes, ses secrets et son durcissement (rootless, lecture seule, `cap_drop: ALL`).
+3. **remember_order_count** mémorise le volume utilisé (Variable Airflow `orders_at_last_training`).
+4. **reload_api** redémarre l'API, qui ne charge le modèle qu'au démarrage, et attend qu'elle soit de nouveau saine.
+
+Airflow n'accède pas au socket Docker : il passe par `docker-socket-proxy`, limité à l'API des conteneurs et non publié. Le suivi MLflow de chaque réentraînement est conservé dans le volume `mlruns`.
+
 Sans Compose :
 
 ```bash
