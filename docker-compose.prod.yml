@@ -29,7 +29,7 @@ x-app: &app
     context: .
     target: prod
   # Local : image construite (`up --build`). Serveur : image publiée par la CI
-  # (APP_IMAGE=ghcr.io/…, APP_TAG=sha-…), voir scripts/deploy.sh et ADR-0012.
+  # (APP_IMAGE=ghcr.io/…, APP_TAG=sha-…), voir scripts/deploy.sh et ADR-0014.
   image: ${APP_IMAGE:-livraison-express-lite}:${APP_TAG:-latest}
   environment: &app-env
     ENVIRONMENT: prod

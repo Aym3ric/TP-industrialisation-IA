@@ -1,6 +1,6 @@
 # ADR-0006 — PostgreSQL, MongoDB ou autre ? Source de données des commandes : MongoDB (base analytique)
 
-- **Statut** : Accepté — mis en œuvre (`MongoOrderRepository`, `MongoOrderFeed`) ; l'orchestration du réentraînement a été décidée dans l'[ADR-0013](0013-orchestration-batch-airflow.md)
+- **Statut** : Accepté — mis en œuvre (`MongoOrderRepository`, `MongoOrderFeed`) ; l'orchestration du réentraînement a été décidée dans l'[ADR-0015](0015-orchestration-batch-airflow.md)
 - **Date** : 2026-10-29
 - **Décideur** : Aymeric Thevenet
 - **Périmètre** : `OrderRepository` (`src/livraison_express_lite/infrastructure/order_repository.py`)

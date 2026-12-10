@@ -316,7 +316,7 @@ Les classes `OrderRepository` et `ModelRepository` décrivent les opérations n�
 | Abstraction | Implémentation lite | Limite |
 |---|---|---|
 | `OrderRepository` | en mémoire (dev, tests) ; **MongoDB** (test, prod) | MongoDB : lecture seule de fait (base alimentée par l'ETL) |
-| `OrderFeed` | en mémoire ; **MongoDB** (lecture incrémentale par `_id`) | une seule instance d'API (ADR-0014) |
+| `OrderFeed` | en mémoire ; **MongoDB** (lecture incrémentale par `_id`) | une seule instance d'API (ADR-0016) |
 | `ModelRepository` | fichier / volume Docker via Joblib + `model_card.json` | pas encore de registre multi-versions (ADR-0002) |
 
 ```mermaid
@@ -528,8 +528,8 @@ Les colonnes sont définies une fois dans `order_feature.py`. La conversion comm
 |---|---|
 | Repository persistant | ✅ MongoDB (ADR-0006) |
 | Monitoring et alertes | ✅ Prometheus + Grafana, dérive des décisions (ADR-0008) |
-| Déploiement reproductible | ✅ images versionnées, déploiement automatisé avec rollback (ADR-0012) |
-| Réentraînement orchestré | ✅ Airflow (ADR-0013) |
+| Déploiement reproductible | ✅ images versionnées, déploiement automatisé avec rollback (ADR-0014) |
+| Réentraînement orchestré | ✅ Airflow (ADR-0015) |
 | Model registry (plusieurs versions, promotion) | ⏳ MLflow trace les runs ; la promotion reste à faire |
 | Historique des prédictions | ⏳ non stocké (la base analytique est en lecture) |
 
@@ -537,7 +537,7 @@ Limites restantes :
 
 1. le singleton `Core` complique la configuration et les tests parallèles ;
 2. authentification, autorisation et rate limiting ne sont pas traités (ADR-0007) ;
-3. le flux temps réel suppose une seule instance d'API (ADR-0014) ;
+3. le flux temps réel suppose une seule instance d'API (ADR-0016) ;
 4. la dérive est mesurée sur les sorties du modèle, pas encore sur les entrées ni sur la performance réelle (ADR-0011) ;
 5. ni traces ni centralisation des logs pour l'instant (ADR-0009, ADR-0010).
 
