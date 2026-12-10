@@ -32,7 +32,7 @@ jobs:
       contents: read
       packages: write   # nécessaire pour pousser sur ghcr.io avec GITHUB_TOKEN
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # GITHUB_TOKEN suffit pour publier dans le registre du propriétaire du dépôt :
       # aucun Personal Access Token à stocker.

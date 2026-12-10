@@ -39,7 +39,7 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
       image: ${{ steps.meta.outputs.image }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Authentification à ghcr.io
         uses: docker/login-action@v3
@@ -93,7 +93,7 @@ jobs:
       APP_IMAGE: ${{ needs.publish.outputs.image }}
       APP_TAG: ${{ needs.publish.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Clé SSH
         run: |
