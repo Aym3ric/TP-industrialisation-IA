@@ -1,6 +1,6 @@
 # ADR-0003 — Quelle plateforme de déploiement pour l'API d'inférence
 
-**Statut :** Accepté — conteneurs en place ; plateforme managée = cible, la phase actuelle tourne sous Docker Compose sur une VM ([ADR-0008](0008-automatisation-deploiement.md))
+**Statut :** Accepté — conteneurs en place ; plateforme managée = cible, la phase actuelle tourne sous Docker Compose sur une VM ([CI/CD](../ci-cd.md))
 **Date :** 09/10/2026
 
 ## Contexte

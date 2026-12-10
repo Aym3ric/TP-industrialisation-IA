@@ -56,11 +56,11 @@ flowchart LR
 | ERP + PostgreSQL | source de vérité des commandes (hors périmètre, simulés en démo) | `erp/` (simulateur) | [0006](adr/0006-source-de-donnees-des-commandes.md) |
 | MongoDB | base analytique alimentée par l'ETL ; **seule** source de l'application | `mongo:8` | [0001](adr/0001-stockage-commandes.md), [0006](adr/0006-source-de-donnees-des-commandes.md) |
 | Job `train` | lit MongoDB, entraîne, écrit l'artefact et la model card, trace dans MLflow | `livraison-express-lite-train` | [0002](adr/0002-stockage-artefacts-modele.md) |
-| API | charge le modèle **une fois** au démarrage ; prédiction, model card, métriques, flux temps réel | `livraison-express-lite` (sans MLflow) | [0003](adr/0003-plateforme-deploiement.md), [0011](adr/0011-temps-reel-sse.md) |
-| Airflow | réentraîne quand MongoDB a reçu assez de nouvelles commandes, puis recharge l'API | `apache/airflow:2.10.5` | [0009](adr/0009-orchestration-batch-airflow.md) |
-| Prometheus, Grafana, exporter | métriques, alertes, tableau de bord | `prom/prometheus`, `grafana/grafana`, `percona/mongodb_exporter` | [0010](adr/0010-monitoring.md) |
-| ghcr.io | registre des images publiées par la CI | GitHub Container Registry | [0008](adr/0008-automatisation-deploiement.md) |
-| GitHub Actions | CI (lint, tests, ETL, scan) et CD (publication, déploiement) | `.github/workflows/` | [0008](adr/0008-automatisation-deploiement.md), [ci-cd](ci-cd.md) |
+| API | charge le modèle **une fois** au démarrage ; prédiction, model card, métriques, flux temps réel | `livraison-express-lite` (sans MLflow) | [0003](adr/0003-plateforme-deploiement.md) |
+| Airflow | réentraîne quand MongoDB a reçu assez de nouvelles commandes, puis recharge l'API | `apache/airflow:2.10.5` | — |
+| Prometheus, Grafana, exporter | métriques, alertes, tableau de bord | `prom/prometheus`, `grafana/grafana`, `percona/mongodb_exporter` | [0008](adr/0008-monitoring-metriques.md) à [0011](adr/0011-monitoring-performance-ml.md) |
+| ghcr.io | registre des images publiées par la CI | GitHub Container Registry | [ci-cd](ci-cd.md) |
+| GitHub Actions | CI (lint, tests, ETL, scan) et CD (publication, déploiement) | `.github/workflows/` | [ci-cd](ci-cd.md) |
 
 ## 2. Les trois flux
 
