@@ -37,7 +37,7 @@ jobs:
       # GITHUB_TOKEN suffit pour publier dans le registre du propriétaire du dépôt :
       # aucun Personal Access Token à stocker.
       - name: Authentification à ghcr.io
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
