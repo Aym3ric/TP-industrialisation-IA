@@ -44,7 +44,7 @@ Prix publics Azure à l'usage, région France Central (données en UE), hors tax
 
 ## Décision
 
-**Option B pour la phase actuelle**, en visant la réservation d'un an une fois la charge confirmée (~125 €/mois). Elle exécute la même définition Compose que celle testée en CI ([ADR-0014](0014-automatisation-deploiement.md)) et ne demande aucune réécriture de l'infrastructure.
+**Option B pour la phase actuelle**, en visant la réservation d'un an une fois la charge confirmée (~125 €/mois). Elle exécute la même définition Compose que celle testée en CI ([CI/CD](../ci-cd.md)) et ne demande aucune réécriture de l'infrastructure.
 
 **Option C comme cible**, déclenchée par l'un de ces signaux :
 
