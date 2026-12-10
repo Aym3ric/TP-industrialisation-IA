@@ -2,7 +2,7 @@
 
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) ; versions : [Semantic Versioning](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [0.3.0] — 2026-12-10
 
 ### Ajouté
 - ADR alignés sur la liste du cours : monitoring des métriques (0008), des traces (0009), des logs (0010) et de la performance du modèle (0011) ; estimation des coûts (0012) ; données personnelles (0013) ; option « autre source » dans l'ADR-0006.
