@@ -14,7 +14,7 @@ Les healthchecks Docker disent si un conteneur est vivant, pas si le **système*
 - **données** : la base analytique MongoDB est-elle joignable et se remplit-elle ?
 - **temps réel** : combien de logisticiens sont connectés au flux, combien de notifications partent ?
 
-Ces mesures doivent permettre des **tendances**, des **seuils** et des **alertes**. L'ADR-0004 vise Azure Monitor pour la phase managée ; la phase actuelle ([ADR-0012](0012-automatisation-deploiement.md)) tourne sur une VM, avec un budget serré ([budget](../budget.md)).
+Ces mesures doivent permettre des **tendances**, des **seuils** et des **alertes**. L'ADR-0004 vise Azure Monitor pour la phase managée ; la phase actuelle ([ADR-0014](0014-automatisation-deploiement.md)) tourne sur une VM, avec un budget serré ([budget](../budget.md)).
 
 ## Options considérées
 

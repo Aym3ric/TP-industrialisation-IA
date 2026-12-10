@@ -43,10 +43,10 @@ Ce projet transforme un prototype de notebook en application prête pour la prod
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | **schéma des composants** (API, MongoDB, Airflow, monitoring, CI/CD), flux de données, vue de déploiement |
 | [ARCHITECTURE-livraison-express-lite.md](ARCHITECTURE-livraison-express-lite.md) | architecture du code Python : couches, entités, pipeline ML, principes Clean Code / SOLID |
-| [docs/adr/](docs/adr/README.md) | les 14 décisions d'architecture : les 11 du cours (stockage, plateforme, hébergement, déploiement, base de données, sécurité, monitoring des métriques, traces, logs et performance du ML) et 3 complémentaires (automatisation du déploiement, batch, temps réel) |
+| [docs/adr/](docs/adr/README.md) | les 16 décisions d'architecture : les 13 du cours (stockage, plateforme, hébergement, déploiement, base de données, sécurité, monitoring des métriques, traces, logs et performance du ML, coûts, données personnelles) et 3 complémentaires (automatisation du déploiement, batch, temps réel) |
 | [docs/ci-cd.md](docs/ci-cd.md) | pipeline du poste du développeur à la production, avec schéma |
-| [docs/budget.md](docs/budget.md) | estimation budgétaire (VM actuelle et cible managée) |
-| [docs/rgpd.md](docs/rgpd.md) | conformité RGPD et AI Act, durées de conservation, registre |
+| [docs/budget.md](docs/budget.md) | estimation budgétaire (VM actuelle et cible managée), décision : [ADR-0012](docs/adr/0012-estimation-couts.md) |
+| [docs/rgpd.md](docs/rgpd.md) | conformité RGPD et AI Act, durées de conservation, registre ; décision : [ADR-0013](docs/adr/0013-donnees-personnelles.md) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | GitFlow, conventions de commits et de PR, environnement de développement |
 
 ## Fonctionnalités
@@ -192,7 +192,7 @@ Les environnements ont des noms de projet Compose distincts (`livraison-express-
 
 ### Réentraînement par lot (Airflow)
 
-L'entraînement relève de l'exécution, pas de la construction : ce n'est pas la CI/CD qui réentraîne, c'est un orchestrateur ([ADR-0013](docs/adr/0013-orchestration-batch-airflow.md)). Le DAG [retrain_express_model](airflow/dags/retrain_express_model.py) tourne selon `RETRAIN_SCHEDULE` (toutes les heures par défaut) :
+L'entraînement relève de l'exécution, pas de la construction : ce n'est pas la CI/CD qui réentraîne, c'est un orchestrateur ([ADR-0015](docs/adr/0015-orchestration-batch-airflow.md)). Le DAG [retrain_express_model](airflow/dags/retrain_express_model.py) tourne selon `RETRAIN_SCHEDULE` (toutes les heures par défaut) :
 
 ```text
 check_new_orders ──► train ──► remember_order_count ──► reload_api
@@ -233,7 +233,7 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" -
 
 ## Temps réel : interface du logisticien
 
-Dès qu'une commande éligible à l'express arrive, dans MongoDB via l'ETL ou par `POST /predict`, elle est poussée aux logisticiens connectés ([ADR-0014](docs/adr/0014-temps-reel-sse.md)) :
+Dès qu'une commande éligible à l'express arrive, dans MongoDB via l'ETL ou par `POST /predict`, elle est poussée aux logisticiens connectés ([ADR-0016](docs/adr/0016-temps-reel-sse.md)) :
 
 - **page web** <http://127.0.0.1:8000/logisticien> : liste en direct, avec notifications du navigateur (bouton « Activer les notifications ») ;
 - **flux brut** (scripts, intégrations) :
@@ -310,8 +310,8 @@ Le code est documenté par des docstrings (classes, méthodes publiques) et typ�
 ## Limites connues
 
 - L'API et le flux temps réel n'ont **ni authentification, ni autorisation, ni rate limiting**. Ne pas les exposer publiquement sans reverse proxy authentifié ([ADR-0007](docs/adr/0007-securisation.md)).
-- Le flux temps réel suppose **une seule instance** d'API. Au-delà, il faudra un bus partagé ([ADR-0014](docs/adr/0014-temps-reel-sse.md)).
-- Le modèle n'a pas encore de **porte qualité automatique** avant promotion. La régression est seulement signalée par une alerte ([ADR-0012](docs/adr/0012-automatisation-deploiement.md)).
+- Le flux temps réel suppose **une seule instance** d'API. Au-delà, il faudra un bus partagé ([ADR-0016](docs/adr/0016-temps-reel-sse.md)).
+- Le modèle n'a pas encore de **porte qualité automatique** avant promotion. La régression est seulement signalée par une alerte ([ADR-0014](docs/adr/0014-automatisation-deploiement.md)).
 - Les étiquettes d'entraînement sont **simulées** (`domain/labeling.py`) : l'ERP ne fournit pas l'éligibilité réelle ([ADR-0006](docs/adr/0006-source-de-donnees-des-commandes.md)).
 - Le déploiement actuel tourne sur une seule VM : quelques secondes d'indisponibilité à chaque mise en production.
 - Ni traces distribuées ni centralisation des logs pour l'instant : les logs se lisent avec `docker compose logs` ([ADR-0009](docs/adr/0009-monitoring-traces.md), [ADR-0010](docs/adr/0010-monitoring-logs.md)).

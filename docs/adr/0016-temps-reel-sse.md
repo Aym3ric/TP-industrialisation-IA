@@ -1,4 +1,4 @@
-# ADR-0014 — Notification temps réel des commandes express : Server-Sent Events
+# ADR-0016 — Notification temps réel des commandes express : Server-Sent Events
 
 **Statut :** Accepté
 **Date :** 08/12/2026
@@ -34,6 +34,6 @@ Un logisticien veut être **prévenu dès qu'une commande express arrive**, pour
 
 * **Latence.** Une commande est notifiée au plus `STREAM_POLL_SECONDS` (2 s) après son arrivée dans MongoDB.
 * **Minimisation.** L'événement ne contient que ce qui sert au logisticien (identifiant, zone, distance, poids, temps de préparation, probabilité), ni montant ni type de client ([RGPD](../rgpd.md)).
-* **Une seule instance.** Le broadcaster vit dans le processus de l'API. Avec plusieurs répliques, chacune lirait le flux et ne servirait que ses propres abonnés : il faudra alors un bus partagé (Redis pub/sub, Azure Web PubSub). C'est le point à revoir avec l'option Container Apps (ADR-0012).
+* **Une seule instance.** Le broadcaster vit dans le processus de l'API. Avec plusieurs répliques, chacune lirait le flux et ne servirait que ses propres abonnés : il faudra alors un bus partagé (Redis pub/sub, Azure Web PubSub). C'est le point à revoir avec l'option Container Apps (ADR-0014).
 * **Authentification.** Le flux, comme l'API, n'a pas encore d'authentification ([ADR-0007](0007-securisation.md)) : il ne doit pas être exposé publiquement en l'état.
 * **Tests.** Les tests unitaires couvrent le watcher, le broadcaster et le format SSE. Le smoke test de la CI vérifie le flux de bout en bout : un abonné reçoit la commande express postée.

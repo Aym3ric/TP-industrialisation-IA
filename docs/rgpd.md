@@ -1,6 +1,6 @@
 # Conformité : RGPD et règlement européen sur l'IA
 
-Analyse du traitement « prédiction d'éligibilité à la livraison express » au regard du RGPD (règlement UE 2016/679) et de l'AI Act (règlement UE 2024/1689), avec les mesures **effectivement mises en œuvre** dans le dépôt. Ce document sert de base à la fiche du registre des traitements. Il doit être validé par le ou la DPO de l'entreprise.
+Analyse du traitement « prédiction d'éligibilité à la livraison express » au regard du RGPD (règlement UE 2016/679) et de l'AI Act (règlement UE 2024/1689), avec les mesures **effectivement mises en œuvre** dans le dépôt. Ce document sert de base à la fiche du registre des traitements. Il doit être validé par le ou la DPO de l'entreprise. Les choix d'architecture qui en découlent sont résumés dans l'[ADR-0013](adr/0013-donnees-personnelles.md).
 
 ## 1. Données traitées
 

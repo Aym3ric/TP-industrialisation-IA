@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Déploie une version de l'API sur le serveur de production, avec retour arrière
-# automatique (ADR-0012). Lancé par .github/workflows/deploy.yml, ou à la main :
+# automatique (ADR-0014). Lancé par .github/workflows/deploy.yml, ou à la main :
 #
 #   APP_IMAGE=ghcr.io/aym3ric/tp-industrialisation-ia APP_TAG=sha-0123456789ab \
 #     bash scripts/deploy.sh

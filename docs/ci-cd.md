@@ -1,6 +1,6 @@
 # Pipeline CI/CD : du poste du développeur à la production
 
-Ce document décrit le chemin d'une modification, du commit local jusqu'à la production, et ce qui est vérifié à chaque étape. Les décisions correspondantes sont dans les ADR [0005](adr/0005-strategie-deploiement.md) (stratégie cible) et [0012](adr/0012-automatisation-deploiement.md) (automatisation actuelle).
+Ce document décrit le chemin d'une modification, du commit local jusqu'à la production, et ce qui est vérifié à chaque étape. Les décisions correspondantes sont dans les ADR [0005](adr/0005-strategie-deploiement.md) (stratégie cible) et [0014](adr/0014-automatisation-deploiement.md) (automatisation actuelle).
 
 ## Vue d'ensemble
 
@@ -26,7 +26,7 @@ flowchart LR
     airflow["Airflow (en production)<br/>réentraînement par lot"] -. hors CI/CD .-> prod
 ```
 
-> **Entraîner n'est pas déployer.** La CI/CD produit du code et des images, jamais un modèle de production. Le modèle est réentraîné sur les données de production par Airflow, quand assez de nouvelles commandes sont arrivées ([ADR-0013](adr/0013-orchestration-batch-airflow.md)).
+> **Entraîner n'est pas déployer.** La CI/CD produit du code et des images, jamais un modèle de production. Le modèle est réentraîné sur les données de production par Airflow, quand assez de nouvelles commandes sont arrivées ([ADR-0015](adr/0015-orchestration-batch-airflow.md)).
 
 ## Branches (GitFlow)
 
@@ -86,7 +86,7 @@ Déclenchée par la fusion de la release dans `main`.
 ### 4. Après la mise en production
 
 - **Monitoring** ([ADR-0008](adr/0008-monitoring-metriques.md) à [0011](adr/0011-monitoring-performance-ml.md)) : le tableau de bord Grafana et les alertes Prometheus couvrent la disponibilité, la latence, les erreurs, l'âge et la qualité du modèle, ainsi que la dérive des décisions.
-- **Réentraînement** ([ADR-0013](adr/0013-orchestration-batch-airflow.md)) : le DAG Airflow relance le job `train` puis recharge l'API.
+- **Réentraînement** ([ADR-0015](adr/0015-orchestration-batch-airflow.md)) : le DAG Airflow relance le job `train` puis recharge l'API.
 - **Dépendances** : [Dependabot](../.github/dependabot.yml) ouvre chaque semaine des PR de mise à jour (pip, images Docker, actions) vers `develop`. Elles passent la même CI.
 
 ## Secrets et variables
